@@ -1,0 +1,19 @@
+# Backend (Gradle / Java / IDEs)
+backend/.gradle/
+backend/build/
+backend/bin/
+backend/out/
+backend/HELP.md
+*.iml
+.idea/
+.vscode/
+
+# Frontend (Vue / Node)
+frontend/node_modules/
+frontend/dist/
+frontend/.env.local
+frontend/.env.*.local
+
+# OS
+.DS_Store
+Thumbs.db
