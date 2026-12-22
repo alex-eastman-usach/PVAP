@@ -25,8 +25,7 @@ public class DocumentoTributarioSimulado {
     @Column(nullable = false, length = 30)
     private TipoDocumento tipoDocumento = TipoDocumento.FACTURA_SIMULADA;
 
-    @Column(nullable = false)
-    private LocalDateTime fechaEmision = LocalDateTime.now();
+    private LocalDateTime fechaEmision;
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal montoNeto;
@@ -44,7 +43,13 @@ public class DocumentoTributarioSimulado {
     private String razonSocialReceptor;
 
     @Column(nullable = false, length = 30)
-    private String estadoSiiSimulado = "EMITIDO_SIMULADO";
+    private String estadoSiiSimulado = "PENDIENTE";
+
+    @Column(length = 120)
+    private String giro;
+    private Integer intentos = 0;
+    @Column(length = 200)
+    private String detalleRecepcion;
 
     @OneToOne(optional = false)
     @JoinColumn(name = "contrato_id", nullable = false, unique = true)

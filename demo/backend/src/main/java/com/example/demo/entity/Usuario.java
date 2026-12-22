@@ -1,9 +1,11 @@
 package com.example.demo.entity;
 
 import jakarta.persistence.*;
+import java.time.LocalDateTime;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 @Entity
 @Table(name = "usuarios")
@@ -26,6 +28,7 @@ public class Usuario {
     private String email;
 
     @Column(nullable = false)
+    @ToString.Exclude
     private String password;
 
     @Enumerated(EnumType.STRING)
@@ -34,4 +37,7 @@ public class Usuario {
 
     @Column(nullable = false)
     private Boolean activo = true;
+
+    private Integer intentosFallidos = 0;
+    private LocalDateTime bloqueadoHasta;
 }

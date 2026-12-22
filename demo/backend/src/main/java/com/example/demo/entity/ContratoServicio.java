@@ -3,6 +3,7 @@ package com.example.demo.entity;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -42,4 +43,24 @@ public class ContratoServicio {
     @OneToOne(optional = false, cascade = CascadeType.ALL)
     @JoinColumn(name = "formulario_id", nullable = false, unique = true)
     private FormularioRecoleccion formulario;
+
+    private LocalDate fechaProgramada;
+    @Column(length = 100)
+    private String encargado;
+    @Column(length = 200)
+    private String ruta;
+    @Column(precision = 9, scale = 2)
+    private BigDecimal pesoRealKg;
+    private LocalDateTime fechaEfectiva;
+    @Column(length = 400)
+    private String motivoCancelacion;
+    private LocalDateTime fechaAceptacionPolitica;
+    @Column(length = 120)
+    private String nombreServicioContratado;
+    @Column(length = 80)
+    private String materialContratado;
+    @Column(precision = 12, scale = 2)
+    private BigDecimal tarifaAplicada;
+    @Column(length = 40)
+    private String unidadAplicada;
 }

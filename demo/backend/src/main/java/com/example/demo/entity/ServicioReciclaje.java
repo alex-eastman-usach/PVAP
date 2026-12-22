@@ -36,4 +36,10 @@ public class ServicioReciclaje {
     @ManyToOne(optional = false)
     @JoinColumn(name = "categoria_id", nullable = false)
     private CategoriaMaterial categoria;
+
+    @Column(length = 300)
+    private String cobertura;
+
+    @Column(length = 100)
+    private String frecuenciasDisponibles;
 }

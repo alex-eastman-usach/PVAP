@@ -34,4 +34,8 @@ public class FormularioRecoleccion {
 
     @Column(length = 400)
     private String observaciones;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private Frecuencia frecuencia;
 }
