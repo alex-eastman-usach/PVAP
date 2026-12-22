@@ -12,16 +12,21 @@ import java.util.UUID;
 @Service
 public class ContratoService {
     private final ContratoServicioRepository contratos;
+    private final FormularioRecoleccionRepository formularios;
     private final DocumentoTributarioSimuladoRepository documentos;
     private final CuentasService cuentas;
     private final OfertaService oferta;
+    private final DeudaService deudas;
 
-    public ContratoService(ContratoServicioRepository contratos, DocumentoTributarioSimuladoRepository documentos,
-                           CuentasService cuentas, OfertaService oferta) {
+    public ContratoService(ContratoServicioRepository contratos, FormularioRecoleccionRepository formularios,
+                           DocumentoTributarioSimuladoRepository documentos, CuentasService cuentas,
+                           OfertaService oferta, DeudaService deudas) {
         this.contratos = contratos;
+        this.formularios = formularios;
         this.documentos = documentos;
         this.cuentas = cuentas;
         this.oferta = oferta;
+        this.deudas = deudas;
     }
 
     @Transactional
@@ -60,6 +65,7 @@ public class ContratoService {
         formulario.setPesoEstimadoKg(entrada.pesoEstimadoKg().doubleValue());
         formulario.setFrecuencia(entrada.frecuencia());
         formulario.setObservaciones(entrada.observaciones());
+        formularios.save(formulario);
 
         ContratoServicio contrato = new ContratoServicio();
         contrato.setCodigoSeguimiento("PVAP-" + UUID.randomUUID().toString().replace("-", ""));
@@ -72,7 +78,7 @@ public class ContratoService {
         contrato.setMaterialContratado(reglas.material());
         contrato.setTarifaAplicada(servicio.getPrecioBase());
         contrato.setUnidadAplicada(servicio.getUnidadMedida());
-        contratos.saveAndFlush(contrato);
+        contratos.save(contrato);
 
         DocumentoTributarioSimulado documento = new DocumentoTributarioSimulado();
         documento.setContrato(contrato);
@@ -85,6 +91,9 @@ public class ContratoService {
         documento.setRazonSocialReceptor(factura ? entrada.razonSocialReceptor().trim() : cliente.getNombre());
         documento.setGiro(factura ? entrada.giro().trim() : null);
         documentos.save(documento);
+
+        deudas.registrarCargoContrato(cliente.getId(), contrato.getId(),
+                contrato.getCodigoSeguimiento(), contrato.getMontoTotal());
         return dto(contrato);
     }
 
@@ -117,6 +126,7 @@ public class ContratoService {
         contrato.setEncargado(entrada.encargado().trim());
         contrato.setRuta(entrada.ruta());
         contrato.setEstado(EstadoContrato.PROGRAMADO);
+        contratos.save(contrato);
         return dto(contrato);
     }
 
@@ -124,6 +134,7 @@ public class ContratoService {
     public Contrato cambiarEstado(String email, Long id, CambiarEstado entrada) {
         ContratoServicio contrato = adminBloqueado(email, id);
         EstadoContrato actual = contrato.getEstado();
+        boolean cancelar = false;
         if (entrada.estado() == EstadoContrato.EN_PROCESO && actual.puedeIniciar()) {
             contrato.setEstado(EstadoContrato.EN_PROCESO);
         } else if (entrada.estado() == EstadoContrato.CANCELADO
@@ -131,8 +142,14 @@ public class ContratoService {
             if (vacio(entrada.motivo())) throw ApiException.invalido("Indica un motivo de cancelación");
             contrato.setMotivoCancelacion(entrada.motivo().trim());
             contrato.setEstado(EstadoContrato.CANCELADO);
+            cancelar = true;
         } else {
             throw ApiException.conflicto("Transición de estado no permitida");
+        }
+        contratos.save(contrato);
+        if (cancelar) {
+            deudas.registrarAjusteCancelacion(contrato.getCliente().getId(), contrato.getId(),
+                    contrato.getCodigoSeguimiento(), contrato.getMontoTotal());
         }
         return dto(contrato);
     }
@@ -149,6 +166,7 @@ public class ContratoService {
         contrato.setPesoRealKg(entrada.pesoRealKg());
         contrato.setFechaEfectiva(LocalDateTime.now());
         contrato.setEstado(EstadoContrato.COMPLETADO);
+        contratos.save(contrato);
         return dto(contrato);
     }
 

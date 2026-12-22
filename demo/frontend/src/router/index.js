@@ -4,6 +4,7 @@ import LoginView from '../views/LoginView.vue'
 import ServiciosView from '../views/ServiciosView.vue'
 import ContratacionView from '../views/ContratacionView.vue'
 import MisContratosView from '../views/MisContratosView.vue'
+import DeudasView from '../views/DeudasView.vue'
 import GestionRetirosView from '../views/GestionRetirosView.vue'
 
 const router = createRouter({
@@ -14,6 +15,7 @@ const router = createRouter({
     { path: '/servicios', component: ServiciosView, meta: { role: 'CLIENTE' } },
     { path: '/contratar/:id', component: ContratacionView, meta: { role: 'CLIENTE' } },
     { path: '/mis-contratos', component: MisContratosView, meta: { role: 'CLIENTE' } },
+    { path: '/deudas', component: DeudasView, meta: { role: 'CLIENTE' } },
     { path: '/retiros', component: GestionRetirosView, meta: { role: 'ADMINISTRADOR' } },
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ]
@@ -30,3 +32,4 @@ router.beforeEach(async to => {
 })
 
 export default router
+

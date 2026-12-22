@@ -35,6 +35,7 @@ public class DocumentoService {
         documento.setEstadoSiiSimulado(recepcion.estado());
         documento.setDetalleRecepcion(recepcion.detalle());
         documento.setFechaEmision("ACEPTADO".equals(recepcion.estado()) ? LocalDateTime.now() : null);
+        documentos.save(documento);
         return dto(documento);
     }
 
@@ -46,11 +47,12 @@ public class DocumentoService {
 
     @Transactional(readOnly = true)
     public byte[] descargar(String email, Long contratoId) throws IOException {
-        contratos.accesible(email, contratoId, false);
+        ContratoServicio contrato = contratos.accesible(email, contratoId, false);
         DocumentoTributarioSimulado documento = buscar(contratoId);
         if (!"ACEPTADO".equals(documento.getEstadoSiiSimulado())) {
             throw ApiException.conflicto("El documento aún no fue aceptado");
         }
+        documento.setContrato(contrato);
         return pdf.generar(documento);
     }
 

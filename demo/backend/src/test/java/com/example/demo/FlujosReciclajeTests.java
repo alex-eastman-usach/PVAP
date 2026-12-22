@@ -10,12 +10,19 @@ import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.*;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.utility.DockerImageName;
+import org.testcontainers.utility.MountableFile;
 import java.math.BigDecimal;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,14 +33,27 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Testcontainers
 class FlujosReciclajeTests {
+    @Container
+    @ServiceConnection
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(
+            DockerImageName.parse("postgres:16-alpine"))
+            .withDatabaseName("reciclaje")
+            .withCopyFileToContainer(
+                    MountableFile.forHostPath(Path.of("../db/01-schema.sql")),
+                    "/docker-entrypoint-initdb.d/01-schema.sql");
+
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired UsuarioRepository usuarios;
     @Autowired CategoriaMaterialRepository categorias;
     @Autowired ServicioReciclajeRepository servicios;
     @Autowired ContratoServicioRepository contratos;
+    @Autowired FormularioRecoleccionRepository formularios;
     @Autowired DocumentoTributarioSimuladoRepository documentos;
+    @Autowired DeudaUsuarioRepository deudas;
+    @Autowired MovimientoDeudaRepository movimientos;
     @Autowired PasswordEncoder encoder;
 
     private static final String PASSWORD = "PruebaLocal123";
@@ -42,7 +62,10 @@ class FlujosReciclajeTests {
     @BeforeEach
     void datos() {
         documentos.deleteAll();
+        movimientos.deleteAll();
+        deudas.deleteAll();
         contratos.deleteAll();
+        formularios.deleteAll();
         servicios.deleteAll();
         categorias.deleteAll();
         usuarios.deleteAll();
@@ -190,6 +213,98 @@ class FlujosReciclajeTests {
         assertThat(usuarios.findByEmail("otro@pvap.test").orElseThrow().getBloqueadoHasta()).isNotNull();
         mvc.perform(post("/api/auth/login").with(csrf()).param("email", "otro@pvap.test").param("password", PASSWORD))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void deudasAbonosPagoTotalYCancelacionConSaldoAFavor() throws Exception {
+        mvc.perform(get("/api/deudas")).andExpect(status().isUnauthorized());
+        MockHttpSession cliente = login("cliente@pvap.test");
+        MockHttpSession otro = login("otro@pvap.test");
+        MockHttpSession admin = login("admin@pvap.test");
+
+        mvc.perform(get("/api/deudas").session(admin)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/deudas/pagar-todo").session(admin).with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/deudas").session(cliente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.saldoPendiente").value(0))
+                .andExpect(jsonPath("$.movimientos.length()").value(0));
+        mvc.perform(post("/api/deudas/pagar-todo").session(cliente).with(csrf()))
+                .andExpect(status().isConflict());
+
+        MvcResult c1 = mvc.perform(post("/api/contratos").session(cliente).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(solicitud())))
+                .andExpect(status().isCreated()).andReturn();
+        long id1 = json.readTree(c1.getResponse().getContentAsString()).get("id").asLong();
+
+        mvc.perform(get("/api/deudas").session(cliente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.saldoPendiente").value(1785))
+                .andExpect(jsonPath("$.movimientos.length()").value(1))
+                .andExpect(jsonPath("$.movimientos[0].tipo").value("CARGO_CONTRATO"));
+        mvc.perform(get("/api/deudas").session(otro))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.saldoPendiente").value(0))
+                .andExpect(jsonPath("$.movimientos.length()").value(0));
+
+        mvc.perform(post("/api/deudas/abonar").session(cliente)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"monto\":500}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/deudas/abonar").session(cliente).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"monto\":0}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/deudas/abonar").session(cliente).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"monto\":-100}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/deudas/abonar").session(cliente).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"monto\":100.5}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/deudas/abonar").session(cliente).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"monto\":1785}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/deudas/abonar").session(cliente).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"monto\":2000}"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(post("/api/deudas/abonar").session(cliente).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"monto\":500}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.saldoPendiente").value(1285))
+                .andExpect(jsonPath("$.movimientos[0].tipo").value("ABONO"));
+
+        mvc.perform(patch("/api/contratos/" + id1 + "/estado").session(admin).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"estado\":\"CANCELADO\",\"motivo\":\"Cancelación con abono\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("CANCELADO"));
+
+        Long clienteId = usuarios.findByEmail("cliente@pvap.test").orElseThrow().getId();
+        assertThat(deudas.findByUsuarioId(clienteId).orElseThrow().getSaldoPendiente())
+                .isEqualByComparingTo("-500");
+        mvc.perform(get("/api/deudas").session(cliente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.saldoPendiente").value(-500))
+                .andExpect(jsonPath("$.movimientos[0].tipo").value("AJUSTE_CANCELACION"));
+
+        mvc.perform(post("/api/deudas/abonar").session(cliente).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"monto\":100}"))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/deudas/pagar-todo").session(cliente).with(csrf()))
+                .andExpect(status().isConflict());
+
+        mvc.perform(post("/api/contratos").session(cliente).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(solicitud())))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/deudas").session(cliente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.saldoPendiente").value(1285));
+
+        mvc.perform(post("/api/deudas/pagar-todo").session(cliente).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.saldoPendiente").value(0))
+                .andExpect(jsonPath("$.movimientos[0].tipo").value("PAGO_TOTAL"))
+                .andExpect(jsonPath("$.movimientos[0].monto").value(1285));
+
+        assertThat(movimientos.findByUsuarioIdOrderByIdDesc(clienteId)).hasSize(5);
     }
 
     private MockHttpSession login(String email) throws Exception {

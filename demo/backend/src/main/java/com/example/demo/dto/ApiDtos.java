@@ -44,4 +44,15 @@ public final class ApiDtos {
     public record Documento(Long id, String folio, TipoDocumento tipoDocumento,
                             LocalDateTime fechaEmision, BigDecimal neto, BigDecimal iva,
                             BigDecimal total, String estado, int intentos, String detalleRecepcion) {}
+    public record Abonar(
+            @NotNull(message = "Ingresa un monto")
+            @DecimalMin(value = "1", message = "El abono debe ser mayor a 0")
+            @DecimalMax(value = "9999999999", message = "Monto fuera del rango permitido")
+            @Digits(integer = 10, fraction = 0, message = "Ingresa un monto entero en CLP")
+            BigDecimal monto) {}
+    public record Movimiento(Long id, Long contratoId, TipoMovimientoDeuda tipo,
+                             BigDecimal monto, BigDecimal saldoResultante,
+                             String detalle, LocalDateTime fecha) {}
+    public record Deuda(Long usuarioId, BigDecimal saldoPendiente,
+                        LocalDateTime actualizadoEn, List<Movimiento> movimientos) {}
 }

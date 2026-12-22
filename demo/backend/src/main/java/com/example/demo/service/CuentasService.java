@@ -55,6 +55,7 @@ public class CuentasService implements UserDetailsService {
             if (intentos + 1 >= 5) {
                 usuario.setBloqueadoHasta(LocalDateTime.now().plusMinutes(15));
             }
+            usuarios.save(usuario);
         });
     }
 
@@ -64,6 +65,7 @@ public class CuentasService implements UserDetailsService {
             if (!bloqueada(usuario)) {
                 usuario.setIntentosFallidos(0);
                 usuario.setBloqueadoHasta(null);
+                usuarios.save(usuario);
             }
         });
     }

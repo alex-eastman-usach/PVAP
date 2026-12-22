@@ -29,6 +29,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PATCH, "/api/contratos/**").hasRole("ADMINISTRADOR")
                 .requestMatchers(HttpMethod.POST, "/api/contratos/*/cierre").hasRole("ADMINISTRADOR")
                 .requestMatchers("/api/contratos/**", "/api/auth/me", "/api/auth/logout").authenticated()
+                .requestMatchers("/api/deudas", "/api/deudas/**").hasRole("CLIENTE")
                 .anyRequest().denyAll())
             .formLogin(form -> form.loginProcessingUrl("/api/auth/login")
                 .usernameParameter("email")

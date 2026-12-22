@@ -12,8 +12,22 @@ export const frecuencias = {
   MENSUAL: 'Mensual'
 }
 
+export const tiposMovimiento = {
+  CARGO_CONTRATO: 'Cargo por contrato',
+  ABONO: 'Abono',
+  PAGO_TOTAL: 'Pago total',
+  AJUSTE_CANCELACION: 'Ajuste por cancelación'
+}
+
 export function pesos(value) {
   return Number(value).toLocaleString('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 })
+}
+
+export function fechaHora(value) {
+  if (!value) return '—'
+  const fecha = new Date(value)
+  if (Number.isNaN(fecha.getTime())) return String(value)
+  return fecha.toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })
 }
 
 export function hoy() {
