@@ -52,6 +52,9 @@ public class ContratoService {
         if (factura && !entrada.rutReceptor().trim().matches("[0-9.]{1,12}-[0-9Kk]")) {
             throw ApiException.invalido("Ingresa el RUT ficticio con dígito verificador separado por guion");
         }
+        if (factura && !ValidadorRut.esValido(entrada.rutReceptor())) {
+            throw ApiException.invalido("El RUT del receptor no es válido, revisa el dígito verificador");
+        }        
         FormularioRecoleccion formulario = new FormularioRecoleccion();
         formulario.setDireccionRetiro(entrada.direccionRetiro().trim());
         formulario.setComuna(comuna);

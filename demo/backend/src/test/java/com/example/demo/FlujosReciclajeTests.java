@@ -192,6 +192,18 @@ class FlujosReciclajeTests {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void facturaConDigitoVerificadorIncorrectoSeRechaza() throws Exception {
+        MockHttpSession cliente = login("cliente@pvap.test");
+        Map<String, Object> entrada = solicitud();
+        entrada.put("rutReceptor", "11.111.111-5");
+        mvc.perform(post("/api/contratos").session(cliente).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(entrada)))
+                .andExpect(status().isBadRequest());
+        assertThat(contratos.count()).isZero();
+        assertThat(documentos.count()).isZero();
+    }
+    
     private MockHttpSession login(String email) throws Exception {
         MvcResult token = mvc.perform(get("/api/auth/csrf")).andExpect(status().isOk()).andReturn();
         JsonNode csrf = json.readTree(token.getResponse().getContentAsString());
