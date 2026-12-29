@@ -2,7 +2,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../services/api.js'
-import { pesos, hoy, frecuencias, estimarTotal } from '../services/format.js'
+import { pesos, manana, frecuencias, estimarTotal } from '../services/format.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -13,7 +13,7 @@ const loading = ref(true)
 const busy = ref(false)
 const form = reactive({
   servicioId: null, material: '', pesoEstimadoKg: null, direccionRetiro: '', comuna: '',
-  fechaPreferida: hoy(), franjaHoraria: '', frecuencia: '', observaciones: '',
+  fechaPreferida: manana(), franjaHoraria: '', frecuencia: '', observaciones: '',
   tipoDocumento: 'BOLETA_SIMULADA', rutReceptor: '', razonSocialReceptor: '', giro: '', aceptaPolitica: false
 })
 const total = computed(() => servicio.value ? estimarTotal(servicio.value.tarifa, servicio.value.unidad, form.pesoEstimadoKg) : null)
@@ -56,7 +56,7 @@ async function contratar() {
           <label>Peso estimado (kg) *<input v-model.number="form.pesoEstimadoKg" type="number" min="0.01" max="100000" step="0.01" required /></label>
           <label class="wide">Dirección *<input v-model.trim="form.direccionRetiro" maxlength="200" required /></label>
           <label>Comuna *<select v-model="form.comuna" required><option value="" disabled>Seleccionar</option><option v-for="c in servicio.comunas" :key="c">{{ c }}</option></select></label>
-          <label>Fecha preferida *<input v-model="form.fechaPreferida" type="date" :min="hoy()" required /></label>
+          <label>Fecha preferida *<input v-model="form.fechaPreferida" type="date" :min="manana()" required /></label>
           <label>Franja horaria *<select v-model="form.franjaHoraria" required><option value="" disabled>Seleccionar</option><option>Mañana (09:00–13:00)</option><option>Tarde (14:00–18:00)</option></select></label>
           <label>Frecuencia *<select v-model="form.frecuencia" required><option value="" disabled>Seleccionar</option><option v-for="f in servicio.frecuencias" :key="f" :value="f">{{ frecuencias[f] }}</option></select></label>
           <p v-if="form.frecuencia && form.frecuencia !== 'UNICA'" class="note wide">El prototipo registra la frecuencia solicitada y programa un único retiro.</p>

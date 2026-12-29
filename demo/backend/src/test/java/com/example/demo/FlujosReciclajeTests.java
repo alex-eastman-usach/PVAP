@@ -77,6 +77,11 @@ class FlujosReciclajeTests {
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(entrada)))
                 .andExpect(status().isBadRequest());
         entrada = solicitud();
+        entrada.put("fechaPreferida", LocalDate.now().toString());
+        mvc.perform(post("/api/contratos").session(cliente).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(entrada)))
+                .andExpect(status().isBadRequest());
+        entrada = solicitud();
         entrada.put("montoTotal", 1);
         mvc.perform(post("/api/contratos").session(cliente).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(entrada)))
@@ -124,6 +129,11 @@ class FlujosReciclajeTests {
         mvc.perform(post(ruta + "/cierre").session(admin).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"pesoRealKg\":12}"))
                 .andExpect(status().isConflict());
+        Map<String, Object> programacionHoy = Map.of("fechaProgramada", LocalDate.now().toString(),
+                "encargado", "Encargado prueba", "ruta", "Ruta Centro");
+        mvc.perform(patch(ruta + "/programacion").session(admin).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(programacionHoy)))
+                .andExpect(status().isBadRequest());
         mvc.perform(patch(ruta + "/programacion").session(admin).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(programacion)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("PROGRAMADO"));
@@ -134,6 +144,9 @@ class FlujosReciclajeTests {
                 .andExpect(status().isOk());
         mvc.perform(post(ruta + "/cierre").session(admin).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"pesoRealKg\":-1}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(ruta + "/cierre").session(admin).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"pesoRealKg\":0}"))
                 .andExpect(status().isBadRequest());
         mvc.perform(post(ruta + "/cierre").session(admin).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"pesoRealKg\":11.25}"))

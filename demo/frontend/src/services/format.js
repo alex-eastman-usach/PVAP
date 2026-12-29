@@ -16,11 +16,20 @@ export function pesos(value) {
   return Number(value).toLocaleString('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 })
 }
 
-export function hoy() {
+function fechaLocal(dias = 0) {
   const fecha = new Date()
+  fecha.setDate(fecha.getDate() + dias)
   const mes = String(fecha.getMonth() + 1).padStart(2, '0')
   const dia = String(fecha.getDate()).padStart(2, '0')
   return `${fecha.getFullYear()}-${mes}-${dia}`
+}
+
+export function hoy() {
+  return fechaLocal(0)
+}
+
+export function manana() {
+  return fechaLocal(1)
 }
 
 export function estimarTotal(tarifa, unidad, kilos) {
