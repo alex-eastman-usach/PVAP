@@ -3,6 +3,15 @@
 -- Ejecutar en la BD pvap_dev: psql -d pvap_dev -f 03_seed_dummy.sql
 
 BEGIN;
+-- No mezclar las referencias numéricas de esta muestra con cuentas ni contratos existentes.
+DO $$
+BEGIN
+    IF EXISTS (SELECT FROM usuarios) OR EXISTS (SELECT FROM categorias_material)
+       OR EXISTS (SELECT FROM formularios_recoleccion) THEN
+        RAISE EXCEPTION 'La carga de ejemplo requiere una base de demostración vacía.';
+    END IF;
+END
+$$;
 
 -- 1. Usuarios (BCrypt para 'Pvap2026')
 INSERT INTO usuarios (id, nombre, rut, email, password, rol, activo, intentos_fallidos, bloqueado_hasta)
@@ -35,11 +44,11 @@ ON CONFLICT (id) DO NOTHING;
 -- 4. Formularios de recolección dummy (CU_011)
 INSERT INTO formularios_recoleccion (id, direccion_retiro, comuna, fecha_preferida, franja_horaria, peso_estimado_kg, observaciones, frecuencia)
 VALUES
-    (1, 'Av. Libertador Bernardo O''Higgins 3363', 'Estación Central', CURRENT_DATE + 2, '09:00 - 13:00', 150.0, 'Cajas apiladas en bodega norte.', 'MENSUAL'),
+    (1, 'Av. Libertador Bernardo O''Higgins 3363', 'Estación Central', CURRENT_DATE - 1, '09:00 - 13:00', 150.0, 'Cajas apiladas en bodega norte.', 'MENSUAL'),
     (2, 'Av. Providencia 1820, piso 3', 'Providencia', CURRENT_DATE + 3, '14:00 - 18:00', 200.0, 'Ingresar por portón lateral de carga.', 'SEMANAL'),
     (3, 'Camino a Melipilla 7420', 'Maipú', CURRENT_DATE + 4, '09:00 - 13:00', 80.0, 'Bolsas de PET compactado.', 'UNICA'),
     (4, 'Av. Irarrázaval 2950', 'Ñuñoa', CURRENT_DATE + 5, '14:00 - 18:00', 35.0, 'Dos bidones sellados de 20L.', 'MENSUAL'),
-    (5, 'Moneda 1140, oficina 402', 'Santiago', CURRENT_DATE + 6, '09:00 - 13:00', 20.0, 'Solicitar autorización en conserjería.', 'UNICA'),
+    (5, 'Moneda 1140, oficina 402', 'Santiago', CURRENT_DATE, '09:00 - 13:00', 20.0, 'Solicitar autorización en conserjería.', 'UNICA'),
     (6, 'Alameda 2120', 'Santiago', CURRENT_DATE + 7, '14:00 - 18:00', 50.0, 'Retiro cancelado por cambio de agenda.', 'UNICA')
 ON CONFLICT (id) DO NOTHING;
 
@@ -91,11 +100,11 @@ INSERT INTO documentos_tributarios_simulados (
 VALUES
     (1, 'PVAP-D-00000001', 'FACTURA_SIMULADA', CURRENT_TIMESTAMP - INTERVAL '5 days',
      18000.00, 3420.00, 21420.00,
-     '76.123.456-7', 'Oficinas Centrales Ltda.', 'ACEPTADO', 'Servicios administrativos', 1, 'Recepción simulada aceptada.', 1),
+     '76.123.456-0', 'Oficinas Centrales Ltda.', 'ACEPTADO', 'Servicios administrativos', 1, 'Recepción simulada aceptada.', 1),
 
     (2, 'PVAP-D-00000002', 'FACTURA_SIMULADA', NULL,
      20000.00, 3800.00, 23800.00,
-     '76.987.654-3', 'Editorial Norte SpA', 'PENDIENTE', 'Impresión y papelería', 1, 'Tiempo de espera simulado. Puedes reintentar.', 2),
+     '76.987.654-5', 'Editorial Norte SpA', 'PENDIENTE', 'Impresión y papelería', 1, 'Tiempo de espera simulado. Puedes reintentar.', 2),
 
     (3, 'PVAP-D-00000003', 'BOLETA_SIMULADA', NULL,
      14400.00, 2736.00, 17136.00,
@@ -103,11 +112,11 @@ VALUES
 
     (4, 'PVAP-D-00000004', 'FACTURA_SIMULADA', CURRENT_TIMESTAMP - INTERVAL '12 hours',
      9000.00, 1710.00, 10710.00,
-     '77.555.444-2', 'Cocina Industrial Ñuñoa S.A.', 'ACEPTADO', 'Elaboración de alimentos', 1, 'Recepción simulada aceptada.', 4),
+     '77.555.444-4', 'Cocina Industrial Ñuñoa S.A.', 'ACEPTADO', 'Elaboración de alimentos', 1, 'Recepción simulada aceptada.', 4),
 
     (5, 'PVAP-D-00000005', 'FACTURA_SIMULADA', CURRENT_TIMESTAMP - INTERVAL '6 hours',
      15000.00, 2850.00, 17850.00,
-     '76.123.456-7', 'Laboratorio Santiago SpA', 'ACEPTADO', 'Análisis técnicos', 1, 'Recepción simulada aceptada.', 5),
+     '76.123.456-0', 'Laboratorio Santiago SpA', 'ACEPTADO', 'Análisis técnicos', 1, 'Recepción simulada aceptada.', 5),
 
     (6, 'PVAP-D-00000006', 'BOLETA_SIMULADA', CURRENT_TIMESTAMP - INTERVAL '3 days',
      6000.00, 1140.00, 7140.00,

@@ -32,6 +32,7 @@ onUnmounted(() => window.removeEventListener('pvap:sesion-expirada', expirada))
           <RouterLink to="/mis-contratos">Mis contratos</RouterLink>
         </template>
         <RouterLink v-else to="/retiros">Gestión de retiros</RouterLink>
+        <RouterLink to="/facturacion">{{ session.user.rol === 'CLIENTE' ? 'Mis documentos' : 'Facturación' }}</RouterLink>
       </nav>
       <div v-if="session.user" class="account">
         <span>{{ session.user.nombre }}</span>

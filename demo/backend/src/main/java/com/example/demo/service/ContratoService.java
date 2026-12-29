@@ -5,7 +5,7 @@ import com.example.demo.entity.*;
 import com.example.demo.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.time.LocalDateTime;
+import java.time.*;
 import java.util.List;
 import java.util.UUID;
 
@@ -15,13 +15,17 @@ public class ContratoService {
     private final DocumentoTributarioSimuladoRepository documentos;
     private final CuentasService cuentas;
     private final OfertaService oferta;
+    private final AgendaService agenda;
+    private final Clock reloj;
 
     public ContratoService(ContratoServicioRepository contratos, DocumentoTributarioSimuladoRepository documentos,
-                           CuentasService cuentas, OfertaService oferta) {
+                           CuentasService cuentas, OfertaService oferta, AgendaService agenda, Clock reloj) {
         this.contratos = contratos;
         this.documentos = documentos;
         this.cuentas = cuentas;
         this.oferta = oferta;
+        this.agenda = agenda;
+        this.reloj = reloj;
     }
 
     @Transactional
@@ -54,12 +58,12 @@ public class ContratoService {
         }
         if (factura && !ValidadorRut.esValido(entrada.rutReceptor())) {
             throw ApiException.invalido("El RUT del receptor no es válido, revisa el dígito verificador");
-        }        
+        }
         FormularioRecoleccion formulario = new FormularioRecoleccion();
         formulario.setDireccionRetiro(entrada.direccionRetiro().trim());
         formulario.setComuna(comuna);
         formulario.setFechaPreferida(entrada.fechaPreferida());
-        formulario.setFranjaHoraria(entrada.franjaHoraria().trim());
+        formulario.setFranjaHoraria(agenda.reservar(entrada.fechaPreferida(), entrada.franjaHoraria(), null));
         formulario.setPesoEstimadoKg(entrada.pesoEstimadoKg().doubleValue());
         formulario.setFrecuencia(entrada.frecuencia());
         formulario.setObservaciones(entrada.observaciones());
@@ -70,7 +74,8 @@ public class ContratoService {
         contrato.setServicio(servicio);
         contrato.setFormulario(formulario);
         contrato.setMontoTotal(montos.total());
-        contrato.setFechaAceptacionPolitica(LocalDateTime.now());
+        contrato.setFechaContratacion(LocalDateTime.now(reloj));
+        contrato.setFechaAceptacionPolitica(contrato.getFechaContratacion());
         contrato.setNombreServicioContratado(servicio.getNombre());
         contrato.setMaterialContratado(reglas.material());
         contrato.setTarifaAplicada(servicio.getPrecioBase());
@@ -89,6 +94,12 @@ public class ContratoService {
         documento.setGiro(factura ? entrada.giro().trim() : null);
         documentos.save(documento);
         return dto(contrato);
+    }
+
+    @Transactional(readOnly = true)
+    public Disponibilidad disponibilidad(String email, LocalDate desde) {
+        cuentas.obtener(email);
+        return agenda.consultar(desde);
     }
 
     @Transactional(readOnly = true)
@@ -116,6 +127,9 @@ public class ContratoService {
         if (!contrato.getEstado().puedeProgramar()) {
             throw ApiException.conflicto("Solo se puede programar un retiro pendiente o programado");
         }
+        FormularioRecoleccion formulario = contrato.getFormulario();
+        LocalDate actual = contrato.getFechaProgramada() == null ? formulario.getFechaPreferida() : contrato.getFechaProgramada();
+        agenda.reservar(entrada.fechaProgramada(), formulario.getFranjaHoraria(), actual);
         contrato.setFechaProgramada(entrada.fechaProgramada());
         contrato.setEncargado(entrada.encargado().trim());
         contrato.setRuta(entrada.ruta());
@@ -128,6 +142,9 @@ public class ContratoService {
         ContratoServicio contrato = adminBloqueado(email, id);
         EstadoContrato actual = contrato.getEstado();
         if (entrada.estado() == EstadoContrato.EN_PROCESO && actual.puedeIniciar()) {
+            if (!agenda.puedeIniciar(contrato)) {
+                throw ApiException.conflicto("El retiro solo puede iniciarse durante la fecha y franja programadas");
+            }
             contrato.setEstado(EstadoContrato.EN_PROCESO);
         } else if (entrada.estado() == EstadoContrato.CANCELADO
                 && actual.puedeCancelar()) {
@@ -150,7 +167,7 @@ public class ContratoService {
             throw ApiException.conflicto("El retiro requiere una programación válida");
         }
         contrato.setPesoRealKg(entrada.pesoRealKg());
-        contrato.setFechaEfectiva(LocalDateTime.now());
+        contrato.setFechaEfectiva(LocalDateTime.now(reloj));
         contrato.setEstado(EstadoContrato.COMPLETADO);
         return dto(contrato);
     }
@@ -188,6 +205,6 @@ public class ContratoService {
                 c.getMontoTotal(), c.getEstado(), f.getDireccionRetiro(), f.getComuna(), f.getFechaPreferida(),
                 f.getFranjaHoraria(), f.getPesoEstimadoKg(), f.getFrecuencia(), f.getObservaciones(),
                 c.getFechaProgramada(), c.getEncargado(), c.getRuta(), c.getPesoRealKg(), c.getFechaEfectiva(),
-                c.getMotivoCancelacion());
+                c.getMotivoCancelacion(), agenda.puedeIniciar(c));
     }
 }

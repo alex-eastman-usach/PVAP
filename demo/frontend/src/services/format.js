@@ -1,3 +1,5 @@
+import { sumarDias } from './agenda.js'
+
 export const estados = {
   PENDIENTE_RECOLECCION: 'Pendiente de programación',
   PROGRAMADO: 'Programado',
@@ -16,23 +18,19 @@ export function pesos(value) {
   return Number(value).toLocaleString('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 })
 }
 
-function fechaLocal(dias = 0) {
-  const fecha = new Date()
-  fecha.setDate(fecha.getDate() + dias)
-  const mes = String(fecha.getMonth() + 1).padStart(2, '0')
-  const dia = String(fecha.getDate()).padStart(2, '0')
-  return `${fecha.getFullYear()}-${mes}-${dia}`
-}
-
-export function hoy() {
-  return fechaLocal(0)
+export function hoy(instante = new Date()) {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santiago' }).format(instante)
 }
 
 export function manana() {
-  return fechaLocal(1)
+  return sumarDias(hoy(), 1)
 }
 
 export function estimarTotal(tarifa, unidad, kilos) {
+  return estimarMontos(tarifa, unidad, kilos)?.total ?? null
+}
+
+export function estimarMontos(tarifa, unidad, kilos) {
   const precio = Number(tarifa)
   const peso = Number(kilos)
   if (!Number.isFinite(precio) || precio < 0 || !Number.isFinite(peso) || peso <= 0) return null
@@ -42,5 +40,6 @@ export function estimarTotal(tarifa, unidad, kilos) {
   const neto = unidad === 'kg'
     ? Math.floor((centavos * Math.round(peso * 100) + 5000) / 10000)
     : Math.floor((centavos + 50) / 100)
-  return neto + Math.floor((neto * 19 + 50) / 100)
+  const iva = Math.floor((neto * 19 + 50) / 100)
+  return { neto, iva, total: neto + iva }
 }

@@ -78,6 +78,14 @@ CREATE TABLE IF NOT EXISTS documentos_tributarios_simulados (
     contrato_id BIGINT NOT NULL UNIQUE REFERENCES contratos_servicio(id)
 );
 
+-- Dos cupos por turno como supuesto inicial. Al repetir el script se conservan los ajustes.
+CREATE TABLE IF NOT EXISTS cupos_franja (
+    franja VARCHAR(12) PRIMARY KEY CHECK (franja IN ('MANANA', 'TARDE')),
+    capacidad INTEGER NOT NULL CHECK (capacidad >= 0)
+);
+INSERT INTO cupos_franja (franja, capacidad) VALUES ('MANANA', 2), ('TARDE', 2)
+ON CONFLICT (franja) DO NOTHING;
+
 -- Permisos para el usuario de aplicación pvap_dev (en caso de ejecutar este script como superusuario)
 GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO pvap_dev;
 GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO pvap_dev;

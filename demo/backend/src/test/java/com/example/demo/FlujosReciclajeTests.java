@@ -16,7 +16,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.*;
 import java.math.BigDecimal;
-import java.time.LocalDate;
+import java.time.*;
+import java.util.concurrent.*;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -27,6 +31,24 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class FlujosReciclajeTests {
+    static class RelojPrueba extends Clock {
+        private final ZoneId zona = ZoneId.of("America/Santiago");
+        private Instant tiempo;
+        void fijar(LocalDate dia, int hora, int minuto) {
+            tiempo = dia.atTime(hora, minuto).atZone(zona).toInstant();
+        }
+        public ZoneId getZone() { return zona; }
+        public Clock withZone(ZoneId otra) { return Clock.fixed(tiempo, otra); }
+        public Instant instant() { return tiempo; }
+    }
+
+    @TestConfiguration
+    static class Config {
+        @Bean @Primary RelojPrueba relojDePrueba() { return new RelojPrueba(); }
+    }
+
+    private static final LocalDate HOY = LocalDate.of(2026, 12, 10);
+    @Autowired RelojPrueba reloj;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired UsuarioRepository usuarios;
@@ -41,6 +63,7 @@ class FlujosReciclajeTests {
 
     @BeforeEach
     void datos() {
+        reloj.fijar(HOY, 9, 0);
         documentos.deleteAll();
         contratos.deleteAll();
         servicios.deleteAll();
@@ -77,7 +100,7 @@ class FlujosReciclajeTests {
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(entrada)))
                 .andExpect(status().isBadRequest());
         entrada = solicitud();
-        entrada.put("fechaPreferida", LocalDate.now().toString());
+        entrada.put("fechaPreferida", HOY.toString());
         mvc.perform(post("/api/contratos").session(cliente).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(entrada)))
                 .andExpect(status().isBadRequest());
@@ -118,10 +141,10 @@ class FlujosReciclajeTests {
                 .andExpect(status().isOk()).andExpect(content().contentType(MediaType.APPLICATION_PDF))
                 .andReturn().getResponse().getContentAsByteArray();
         try (var pdf = Loader.loadPDF(bytes)) {
-            assertThat(new PDFTextStripper().getText(pdf)).contains("Sin valor tributario", "IVA 19%", "FACTURA SIMULADA");
+            assertThat(new PDFTextStripper().getText(pdf)).contains("Sin valor tributario", "IVA 19%", "FACTURA SIMULADA", "$1.785", "Empresa ficticia");
         }
 
-        Map<String, Object> programacion = Map.of("fechaProgramada", LocalDate.now().plusDays(2).toString(),
+        Map<String, Object> programacion = Map.of("fechaProgramada", HOY.plusDays(2).toString(),
                 "encargado", "Encargado prueba", "ruta", "Ruta Centro");
         mvc.perform(patch(ruta + "/programacion").session(cliente).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(programacion)))
@@ -129,7 +152,7 @@ class FlujosReciclajeTests {
         mvc.perform(post(ruta + "/cierre").session(admin).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"pesoRealKg\":12}"))
                 .andExpect(status().isConflict());
-        Map<String, Object> programacionHoy = Map.of("fechaProgramada", LocalDate.now().toString(),
+        Map<String, Object> programacionHoy = Map.of("fechaProgramada", HOY.toString(),
                 "encargado", "Encargado prueba", "ruta", "Ruta Centro");
         mvc.perform(patch(ruta + "/programacion").session(admin).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(programacionHoy)))
@@ -139,6 +162,12 @@ class FlujosReciclajeTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("PROGRAMADO"));
         mvc.perform(get("/api/contratos").param("estado", "PROGRAMADO").session(admin))
                 .andExpect(jsonPath("$.length()").value(1));
+        iniciar(admin, ruta).andExpect(status().isConflict());
+        reloj.fijar(HOY.plusDays(2), 8, 59);
+        iniciar(admin, ruta).andExpect(status().isConflict());
+        reloj.fijar(HOY.plusDays(2), 13, 0);
+        iniciar(admin, ruta).andExpect(status().isConflict());
+        reloj.fijar(HOY.plusDays(2), 9, 0);
         mvc.perform(patch(ruta + "/estado").session(admin).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"EN_PROCESO\"}"))
                 .andExpect(status().isOk());
@@ -184,6 +213,11 @@ class FlujosReciclajeTests {
         mvc.perform(patch(ruta + "/estado").session(admin).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"CANCELADO\",\"motivo\":\"Solicitud ficticia\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("CANCELADO"));
+        mvc.perform(get(ruta + "/documento").session(cliente))
+                .andExpect(jsonPath("$.estado").value("ANULADO"));
+        mvc.perform(post(ruta + "/documento/reintento").session(admin).with(csrf()))
+                .andExpect(status().isConflict());
+        mvc.perform(get(ruta + "/documento/pdf").session(cliente)).andExpect(status().isConflict());
         ContratoServicio persistido = contratos.findById(id).orElseThrow();
         assertThat(persistido.getPesoRealKg()).isNull();
         assertThat(persistido.getMotivoCancelacion()).isEqualTo("Solicitud ficticia");
@@ -217,6 +251,108 @@ class FlujosReciclajeTests {
         assertThat(documentos.count()).isZero();
     }
     
+    private ResultActions iniciar(MockHttpSession admin, String ruta) throws Exception {
+        return mvc.perform(patch(ruta + "/estado").session(admin).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"EN_PROCESO\"}"));
+    }
+
+    private ResultActions contratar(MockHttpSession sesion, Map<String, Object> datos) throws Exception {
+        return mvc.perform(post("/api/contratos").session(sesion).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(datos)));
+    }
+
+    private ResultActions programar(MockHttpSession admin, long id, int dias) throws Exception {
+        var datos = Map.of("fechaProgramada", HOY.plusDays(dias).toString(), "encargado", "Ana");
+        return mvc.perform(patch("/api/contratos/" + id + "/programacion").session(admin).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(datos)));
+    }
+
+    @Test
+    void respetaAnticipacionExactaYRechazaFranjasInventadas() throws Exception {
+        var cliente = login("cliente@pvap.test");
+        var datos = solicitud();
+        datos.put("franjaHoraria", "Noche");
+        contratar(cliente, datos).andExpect(status().isBadRequest());
+        contratar(cliente, solicitud()).andExpect(status().isCreated());
+        reloj.fijar(HOY, 9, 1);
+        contratar(cliente, solicitud()).andExpect(status().isBadRequest());
+        datos.put("franjaHoraria", "Tarde (14:00–18:00)");
+        contratar(cliente, datos).andExpect(status().isCreated());
+        mvc.perform(get("/api/contratos/disponibilidad").session(cliente))
+                .andExpect(jsonPath("$.turnos.length()").value(14))
+                .andExpect(jsonPath("$.turnos[2].enPlazo").value(false))
+                .andExpect(jsonPath("$.turnos[2].disponibles").value(0))
+                .andExpect(jsonPath("$.turnos[3].disponibles").value(1));
+    }
+
+    @Test
+    void unaReservaNoSeDuplicaAlConfirmarYSeLiberaAlMoverOCancelar() throws Exception {
+        var cliente = login("cliente@pvap.test");
+        var admin = login("admin@pvap.test");
+        var otro = login("otro@pvap.test");
+        contratar(cliente, solicitud()).andExpect(status().isCreated());
+        long id = contratos.findAll().getFirst().getId();
+        var datos = solicitud();
+        datos.put("franjaHoraria", "09:00 - 13:00");
+        contratar(otro, datos).andExpect(status().isCreated());
+        contratar(cliente, solicitud()).andExpect(status().isConflict());
+        programar(admin, id, 1).andExpect(status().isOk());
+        programar(admin, id, 2).andExpect(status().isOk());
+        contratar(cliente, solicitud()).andExpect(status().isCreated());
+        programar(admin, id, 1).andExpect(status().isConflict());
+        assertThat(contratos.findById(id).orElseThrow().getFechaProgramada()).isEqualTo(HOY.plusDays(2));
+        mvc.perform(patch("/api/contratos/" + id + "/estado").session(admin).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"CANCELADO\",\"motivo\":\"Cambio\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/contratos/disponibilidad").session(cliente))
+                .andExpect(jsonPath("$.turnos[2].disponibles").value(0))
+                .andExpect(jsonPath("$.turnos[4].disponibles").value(2));
+        assertThat(documentos.count()).isEqualTo(3);
+    }
+
+    @Test
+    void soloUnaDeDosSolicitudesSimultaneasObtieneElUltimoCupo() throws Exception {
+        var cliente = login("cliente@pvap.test");
+        var otro = login("otro@pvap.test");
+        contratar(cliente, solicitud()).andExpect(status().isCreated());
+        var inicio = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            List<Future<Integer>> respuestas = new ArrayList<>();
+            for (var sesion : List.of(cliente, otro)) {
+                respuestas.add(pool.submit(() -> {
+                    inicio.await(5, TimeUnit.SECONDS);
+                    return contratar(sesion, solicitud()).andReturn().getResponse().getStatus();
+                }));
+            }
+            assertThat(List.of(respuestas.get(0).get(10, TimeUnit.SECONDS),
+                    respuestas.get(1).get(10, TimeUnit.SECONDS))).containsExactlyInAnyOrder(201, 409);
+        }
+        assertThat(contratos.count()).isEqualTo(2);
+        assertThat(documentos.count()).isEqualTo(2);
+    }
+
+    @Test
+    void facturacionRespetaPropiedadYConservaFolioAlReintentar() throws Exception {
+        var cliente = login("cliente@pvap.test");
+        var otro = login("otro@pvap.test");
+        var admin = login("admin@pvap.test");
+        contratar(cliente, solicitud()).andExpect(status().isCreated());
+        String url = "/api/contratos/documentos";
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+        mvc.perform(get(url).session(otro)).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get(url).session(cliente)).andExpect(jsonPath("$[0].receptor").value("Empresa ficticia"));
+        var doc = documentos.findAll().getFirst();
+        String ruta = "/api/contratos/" + doc.getContrato().getId() + "/documento";
+        mvc.perform(post(ruta + "/reintento").session(otro).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post(ruta + "/reintento").session(admin).with(csrf()))
+                .andExpect(jsonPath("$.folio").value(doc.getFolioSimulado()))
+                .andExpect(jsonPath("$.estado").value("ACEPTADO"));
+        mvc.perform(get(ruta + "/pdf").session(otro)).andExpect(status().isForbidden());
+        contratar(otro, solicitud()).andExpect(status().isCreated());
+        mvc.perform(get(url).session(admin)).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(get(url).session(cliente)).andExpect(jsonPath("$.length()").value(1));
+    }
+
     private MockHttpSession login(String email) throws Exception {
         MvcResult token = mvc.perform(get("/api/auth/csrf")).andExpect(status().isOk()).andReturn();
         JsonNode csrf = json.readTree(token.getResponse().getContentAsString());
@@ -235,7 +371,7 @@ class FlujosReciclajeTests {
         datos.put("pesoEstimadoKg", 12.5);
         datos.put("direccionRetiro", "Calle ficticia 123");
         datos.put("comuna", "Santiago");
-        datos.put("fechaPreferida", LocalDate.now().plusDays(1).toString());
+        datos.put("fechaPreferida", HOY.plusDays(1).toString());
         datos.put("franjaHoraria", "Mañana");
         datos.put("frecuencia", "UNICA");
         datos.put("tipoDocumento", "FACTURA_SIMULADA");

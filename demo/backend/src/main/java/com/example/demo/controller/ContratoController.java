@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import java.io.IOException;
 import java.security.Principal;
 import java.util.List;
+import java.time.LocalDate;
 import org.springframework.dao.DataAccessException;
 import org.springframework.transaction.TransactionException;
 import org.slf4j.Logger;
@@ -37,6 +38,16 @@ public class ContratoController {
             LOG.warn("La emisión del documento quedó pendiente para el contrato {}", contrato.id());
         }
         return contrato;
+    }
+
+    @GetMapping("/disponibilidad")
+    public Disponibilidad disponibilidad(Principal principal, @RequestParam(required = false) LocalDate desde) {
+        return contratos.disponibilidad(principal.getName(), desde);
+    }
+
+    @GetMapping("/documentos")
+    public List<Documento> listarDocumentos(Principal principal) {
+        return documentos.listar(principal.getName());
     }
 
     @GetMapping("/mis-contratos")
