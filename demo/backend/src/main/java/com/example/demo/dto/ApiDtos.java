@@ -20,7 +20,7 @@ public final class ApiDtos {
             @NotNull @DecimalMin("0.01") @DecimalMax("100000") @Digits(integer=6, fraction=2) BigDecimal pesoEstimadoKg,
             @NotBlank @Size(max=200) String direccionRetiro,
             @NotBlank @Size(max=80) String comuna,
-            @NotNull @FutureOrPresent LocalDate fechaPreferida,
+            @NotNull @Future LocalDate fechaPreferida,
             @NotBlank @Size(max=50) String franjaHoraria,
             @NotNull Frecuencia frecuencia,
             @Size(max=400) String observaciones,
@@ -29,11 +29,11 @@ public final class ApiDtos {
             @Size(max=120) String razonSocialReceptor,
             @Size(max=120) String giro,
             @AssertTrue boolean aceptaPolitica) {}
-    public record Programar(@NotNull @FutureOrPresent LocalDate fechaProgramada,
+    public record Programar(@NotNull @Future LocalDate fechaProgramada,
                             @NotBlank @Size(max=100) String encargado,
                             @Size(max=200) String ruta) {}
     public record CambiarEstado(@NotNull EstadoContrato estado, @Size(max=400) String motivo) {}
-    public record Cerrar(@NotNull @DecimalMin("0") @DecimalMax("100000") @Digits(integer=6, fraction=2) BigDecimal pesoRealKg) {}
+    public record Cerrar(@NotNull @DecimalMin("0.01") @DecimalMax("100000") @Digits(integer=6, fraction=2) BigDecimal pesoRealKg) {}
     public record Contrato(Long id, String codigo, LocalDateTime fechaContratacion, String cliente,
                            String servicio, String material, BigDecimal montoTotal, EstadoContrato estado,
                            String direccionRetiro, String comuna, LocalDate fechaPreferida,

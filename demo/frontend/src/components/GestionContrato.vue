@@ -1,7 +1,7 @@
 <script setup>
 import { reactive, ref, computed } from 'vue'
 import { api } from '../services/api.js'
-import { hoy } from '../services/format.js'
+import { manana } from '../services/format.js'
 import ContratoDatos from './ContratoDatos.vue'
 import DocumentoPanel from './DocumentoPanel.vue'
 
@@ -9,7 +9,7 @@ const props = defineProps({ contrato: { type: Object, required: true } })
 const emit = defineEmits(['updated'])
 const contrato = computed(() => props.contrato)
 const programacion = reactive({
-  fechaProgramada: props.contrato.fechaProgramada || (props.contrato.fechaPreferida >= hoy() ? props.contrato.fechaPreferida : hoy()),
+  fechaProgramada: props.contrato.fechaProgramada || (props.contrato.fechaPreferida >= manana() ? props.contrato.fechaPreferida : manana()),
   encargado: props.contrato.encargado || '',
   ruta: props.contrato.ruta || ''
 })
@@ -39,7 +39,7 @@ async function modificar(endpoint, method, body) {
       <form v-if="programable" @submit.prevent="modificar('/programacion', 'PATCH', programacion)">
         <h3>{{ contrato.estado === 'PROGRAMADO' ? 'Modificar programación' : 'Programar retiro' }}</h3>
         <div class="form-grid">
-          <label>Fecha de retiro *<input v-model="programacion.fechaProgramada" type="date" :min="hoy()" required /></label>
+          <label>Fecha de retiro *<input v-model="programacion.fechaProgramada" type="date" :min="manana()" required /></label>
           <label>Encargado *<input v-model.trim="programacion.encargado" maxlength="100" required /></label>
           <label class="wide">Ruta<input v-model.trim="programacion.ruta" maxlength="200" /></label>
         </div>
@@ -48,7 +48,7 @@ async function modificar(endpoint, method, body) {
       <button v-if="contrato.estado === 'PROGRAMADO'" class="secondary" type="button" :disabled="busy" @click="modificar('/estado', 'PATCH', { estado: 'EN_PROCESO' })">Iniciar retiro</button>
       <form v-if="contrato.estado === 'EN_PROCESO'" @submit.prevent="modificar('/cierre', 'POST', { pesoRealKg: kilos })">
         <h3>Registrar retiro realizado</h3>
-        <label>Peso real de {{ contrato.material }} (kg) *<input v-model.number="kilos" type="number" required min="0" max="100000" step="0.01" /></label>
+        <label>Peso real de {{ contrato.material }} (kg) *<input v-model.number="kilos" type="number" required min="0.01" max="100000" step="0.01" /></label>
         <button class="primary" :disabled="busy">Completar retiro</button>
       </form>
       <button v-if="!cancelar" class="danger" type="button" :disabled="busy" @click="cancelar = true">Cancelar retiro</button>
