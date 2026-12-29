@@ -103,3 +103,11 @@ El informe de Gradle se genera en `demo/backend/build/reports/tests/test/index.h
 - El importe simulado se fija al contratar. Registrar el peso real no cambia el documento. Los documentos cancelados mantienen la respuesta histórica del simulador, se presentan anulados y no se pueden descargar o reintentar. No hay cobros ni comunicación real con el SII.
 
 Consulta [la arquitectura y la trazabilidad](docs/Hito3.md) para explicar el código por capas.
+
+## Avance del hito 4
+
+La rama `desarrollo/grupo2-hito4` parte de la del hito 3. Inicia sesión como administrador y abre **Agenda**. Elige una semana y un día. Puedes comprobar cuántos retiros hay por turno, los kilos estimados, la comuna, el encargado y la ocupación. El detalle usa `GET /api/contratos/agenda?desde=2026-12-29` con la fecha elegida y requiere permiso de administrador.
+
+En **Gestión de retiros**, cambia la fecha de una reserva y vuelve a **Agenda** para verificar que se movió. Cancela otra con un motivo y comprueba que dejó de ocupar un cupo. El botón **Ver en Google Maps** abre una búsqueda externa con la dirección, comuna y país. Para la exposición usa direcciones ficticias. La disponibilidad se procesa localmente incluso sin Maps.
+
+Esta vista se identifica como **En desarrollo**. Pendientes para acordar con el docente y el grupo son capacidad por camión y por peso, feriados, tiempos entre comunas, validación de dirección y una posible integración con API de rutas. [Referencia de Maps URLs](https://developers.google.com/maps/documentation/urls/get-started?hl=es-419).

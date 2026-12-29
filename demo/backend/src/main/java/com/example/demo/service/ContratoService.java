@@ -103,6 +103,23 @@ public class ContratoService {
     }
 
     @Transactional(readOnly = true)
+    public Agenda semana(String email, LocalDate desde) {
+        exigirRol(email, RolUsuario.ADMINISTRADOR);
+        Disponibilidad disponibilidad = agenda.consultar(desde);
+        LocalDate inicio = disponibilidad.turnos().getFirst().fecha();
+        var visitas = contratos.visitas(inicio, inicio.plusDays(6)).stream().map(c -> {
+            var f = c.getFormulario();
+            LocalDate fecha = c.getFechaProgramada() == null ? f.getFechaPreferida() : c.getFechaProgramada();
+            return new Visita(c.getId(), c.getCodigoSeguimiento(), fecha,
+                    Franja.reconocer(f.getFranjaHoraria()).map(Franja::etiqueta).orElse("Revisar horario"),
+                    c.getEstado(), c.getCliente().getNombre(), f.getDireccionRetiro(), f.getComuna(),
+                    c.getMaterialContratado() == null ? c.getServicio().getCategoria().getNombre() : c.getMaterialContratado(),
+                    f.getPesoEstimadoKg(), c.getEncargado());
+        }).toList();
+        return new Agenda(disponibilidad, visitas);
+    }
+
+    @Transactional(readOnly = true)
     public List<Contrato> propios(String email) {
         Usuario cliente = exigirRol(email, RolUsuario.CLIENTE);
         return contratos.findByClienteIdOrderByIdDesc(cliente.getId()).stream().map(this::dto).toList();

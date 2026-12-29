@@ -45,6 +45,11 @@ public class ContratoController {
         return contratos.disponibilidad(principal.getName(), desde);
     }
 
+    @GetMapping("/agenda")
+    public Agenda agenda(Principal principal, @RequestParam(required = false) LocalDate desde) {
+        return contratos.semana(principal.getName(), desde);
+    }
+
     @GetMapping("/documentos")
     public List<Documento> listarDocumentos(Principal principal) {
         return documentos.listar(principal.getName());

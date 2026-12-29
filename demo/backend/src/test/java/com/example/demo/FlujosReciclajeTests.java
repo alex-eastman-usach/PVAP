@@ -353,6 +353,30 @@ class FlujosReciclajeTests {
         mvc.perform(get(url).session(cliente)).andExpect(jsonPath("$.length()").value(1));
     }
 
+    @Test
+    void agendaSoloAdminMuestraLaSemanaElegidaYSigueLaReprogramacion() throws Exception {
+        var admin = login("admin@pvap.test");
+        var cliente = login("cliente@pvap.test");
+        String ruta = "/api/contratos/agenda";
+        contratar(cliente, solicitud()).andExpect(status().isCreated());
+        mvc.perform(get(ruta).session(cliente)).andExpect(status().isForbidden());
+        mvc.perform(get(ruta).session(admin)).andExpect(jsonPath("$.visitas.length()").value(1))
+                .andExpect(jsonPath("$.visitas[0].comuna").value("Santiago"))
+                .andExpect(jsonPath("$.visitas[0].rutReceptor").doesNotExist())
+                .andExpect(jsonPath("$.disponibilidad.turnos[2].ocupados").value(1));
+        long id = contratos.findAll().getFirst().getId();
+        programar(admin, id, 7).andExpect(status().isOk());
+        mvc.perform(get(ruta).session(admin)).andExpect(jsonPath("$.visitas.length()").value(0));
+        mvc.perform(get(ruta).session(admin).param("desde", HOY.plusDays(7).toString()))
+                .andExpect(jsonPath("$.visitas[0].encargado").value("Ana"))
+                .andExpect(jsonPath("$.disponibilidad.turnos[0].ocupados").value(1));
+        mvc.perform(patch("/api/contratos/" + id + "/estado").session(admin).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"CANCELADO\",\"motivo\":\"Cambio\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get(ruta).session(admin).param("desde", HOY.plusDays(7).toString()))
+                .andExpect(jsonPath("$.visitas.length()").value(0));
+    }
+
     private MockHttpSession login(String email) throws Exception {
         MvcResult token = mvc.perform(get("/api/auth/csrf")).andExpect(status().isOk()).andReturn();
         JsonNode csrf = json.readTree(token.getResponse().getContentAsString());

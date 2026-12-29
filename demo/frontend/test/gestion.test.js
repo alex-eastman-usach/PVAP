@@ -37,3 +37,26 @@ test('las búsquedas se combinan con tipo y estado', () => {
   assert.deepEqual(filtrarDocumentos(lista, { texto: 'pvap-d-3', estado: 'ACEPTADO' }), [])
   assert.deepEqual(filtrarDocumentos(lista, { texto: 'pVaP-d-3' }), [lista[2]])
 })
+
+test('la agenda agrupa ambas franjas y conserva el día sin visitas', async () => {
+  const { agruparDias } = await import('../src/services/agenda.js')
+  const datos = {
+    disponibilidad: { turnos: [
+      { fecha: '2027-01-05', disponibles: 1 }, { fecha: '2027-01-05', disponibles: 2 },
+      { fecha: '2027-01-06', disponibles: 0 }
+    ] },
+    visitas: [{ fecha: '2027-01-05', cliente: 'Demo' }]
+  }
+  const [primero, segundo] = agruparDias(datos)
+  assert.equal(primero.disponibles, 3)
+  assert.equal(primero.visitas[0].cliente, 'Demo')
+  assert.equal(segundo.visitas.length, 0)
+})
+
+test('el enlace de Maps envía solo dirección, comuna y país', async () => {
+  const { mapa } = await import('../src/services/agenda.js')
+  const url = new URL(mapa({ direccion: 'Calle A & B #25', comuna: 'Ñuñoa', cliente: 'Privado' }))
+  assert.equal(url.origin, 'https://www.google.com')
+  assert.equal(url.searchParams.get('query'), 'Calle A & B #25, Ñuñoa, Chile')
+  assert.equal(url.href.includes('Privado'), false)
+})

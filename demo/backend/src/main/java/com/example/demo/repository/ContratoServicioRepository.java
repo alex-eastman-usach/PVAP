@@ -39,6 +39,15 @@ public interface ContratoServicioRepository extends JpaRepository<ContratoServic
         """)
     List<Ocupacion> ocupacion(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
 
+    @EntityGraph(attributePaths = {"cliente", "formulario", "servicio.categoria"})
+    @Query("""
+        select c from ContratoServicio c join c.formulario f
+        where c.estado <> com.example.demo.entity.EstadoContrato.CANCELADO
+          and coalesce(c.fechaProgramada, f.fechaPreferida) between :desde and :hasta
+        order by f.comuna, c.id
+        """)
+    List<ContratoServicio> visitas(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from ContratoServicio c where c.id = :id")
     Optional<ContratoServicio> bloquear(@Param("id") Long id);

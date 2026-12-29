@@ -44,6 +44,10 @@ public final class ApiDtos {
     public record Disponibilidad(LocalDate hoy, int anticipacionHoras, List<Turno> turnos) {}
     public record Turno(LocalDate fecha, String franja, int capacidad, long ocupados,
                         int disponibles, boolean enPlazo) {}
+    public record Visita(Long id, String codigo, LocalDate fecha, String franja, EstadoContrato estado,
+                          String cliente, String direccion, String comuna, String material,
+                          Double kilos, String encargado) {}
+    public record Agenda(Disponibilidad disponibilidad, List<Visita> visitas) {}
     public record Documento(Long id, String folio, TipoDocumento tipoDocumento,
                             LocalDateTime fechaEmision, BigDecimal neto, BigDecimal iva,
                             BigDecimal total, String estado, int intentos, String detalleRecepcion,
