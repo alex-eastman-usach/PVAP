@@ -97,13 +97,18 @@ public class DocumentoPdf {
                 90
         );
 
-        float posicionX = 172.5f;
-        float posicionY = 15f;
-        float ancho = 250f;
-        float alto = 40f;
+        // Mantener la proporción del PDF417.
+            float escala = Math.min(360f / matriz.getWidth(), 75f / matriz.getHeight());
 
-        float anchoCelda = ancho / matriz.getWidth();
-        float altoCelda = alto / matriz.getHeight();
+            float ancho = matriz.getWidth() * escala;
+            float alto = matriz.getHeight() * escala;
+
+            // Codigo sobre los montos.
+            float posicionX = (PDRectangle.A4.getWidth() - ancho) / 2;
+            float posicionY = 255f;
+
+            float anchoCelda = escala;
+            float altoCelda = escala;
 
         // Dibuja un fondo blanco para el margen del codigo
         lienzo.setNonStrokingColor(Color.WHITE);
