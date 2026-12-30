@@ -13,6 +13,10 @@ import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.MultiFormatWriter;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.WriterException;
 
 @Component
 public class DocumentoPdf {
@@ -80,6 +84,52 @@ public class DocumentoPdf {
         texto(lienzo, negrita, 11, VERDE, 48, 113, "Estado SII simulado   /   " + d.getEstadoSiiSimulado());
         texto(lienzo, normal, 10, TINTA, 48, 88, "Documento de práctica. Los montos se fijaron al contratar el retiro.");
         texto(lienzo, normal, 10, TINTA, 48, 68, "Consulta la vigencia del folio en la plataforma PVAP.");
+        
+        dibujarPdf417(lienzo, "PVAP FOLIO SIMULADO: " + d.getFolioSimulado());
+    }
+
+    private void dibujarPdf417( PDPageContentStream lienzo, String contenido) throws IOException {
+        try {
+        BitMatrix matriz = new MultiFormatWriter().encode(
+                contenido,
+                BarcodeFormat.PDF_417,
+                300,
+                90
+        );
+
+        float posicionX = 172.5f;
+        float posicionY = 15f;
+        float ancho = 250f;
+        float alto = 40f;
+
+        float anchoCelda = ancho / matriz.getWidth();
+        float altoCelda = alto / matriz.getHeight();
+
+        // Dibuja un fondo blanco para el margen del codigo
+        lienzo.setNonStrokingColor(Color.WHITE);
+        lienzo.addRect(posicionX, posicionY, ancho, alto);
+        lienzo.fill();
+
+        // Dibujar las partes negras del PDF417.
+        lienzo.setNonStrokingColor(Color.BLACK);
+
+        for (int y = 0; y < matriz.getHeight(); y++) {
+            for (int x = 0; x < matriz.getWidth(); x++) {
+                if (matriz.get(x, y)) {
+                    lienzo.addRect(
+                            posicionX + x * anchoCelda,
+                            posicionY + (matriz.getHeight() - 1 - y) * altoCelda,
+                            anchoCelda,
+                            altoCelda
+                    );
+                }
+            }
+        }
+
+        lienzo.fill();
+    } catch (WriterException ex) {
+        throw new IOException("No se pudo generar el código PDF417", ex);
+    }
     }
 
     private void importe(PDPageContentStream out, PDFont fuente, float y, String nombre,
