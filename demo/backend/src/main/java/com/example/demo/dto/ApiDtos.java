@@ -13,7 +13,7 @@ public final class ApiDtos {
     public record Sesion(Long id, String nombre, String email, RolUsuario rol) {}
     public record Oferta(Long id, String nombre, String descripcion, String material,
                          BigDecimal tarifa, String unidad, List<String> comunas,
-                         List<Frecuencia> frecuencias) {}
+                         List<Frecuencia> frecuencias, BigDecimal maxKg, String detalleMaterial) {}
     public record CrearContrato(
             @NotNull Long servicioId,
             @NotBlank @Size(max=80) String material,
@@ -43,7 +43,8 @@ public final class ApiDtos {
                            String motivoCancelacion, boolean puedeIniciar) {}
     public record Disponibilidad(LocalDate hoy, int anticipacionHoras, List<Turno> turnos) {}
     public record Turno(LocalDate fecha, String franja, int capacidad, long ocupados,
-                        int disponibles, boolean enPlazo) {}
+                        int disponibles, boolean enPlazo, BigDecimal limiteKg,
+                        BigDecimal reservadosKg, BigDecimal restantesKg) {}
     public record Visita(Long id, String codigo, LocalDate fecha, String franja, EstadoContrato estado,
                           String cliente, String direccion, String comuna, String material,
                           Double kilos, String encargado) {}
@@ -52,5 +53,6 @@ public final class ApiDtos {
                             LocalDateTime fechaEmision, BigDecimal neto, BigDecimal iva,
                             BigDecimal total, String estado, int intentos, String detalleRecepcion,
                             Long contratoId, String codigo, String cliente, String receptor,
-                            String rutReceptor, String giro) {}
+                            String rutReceptor, String giro,
+                            LocalDateTime fechaContratacion, List<IntentoRecepcion> historial) {}
 }

@@ -2,12 +2,13 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../services/api.js'
-import { pesos, frecuencias, estimarMontos } from '../services/format.js'
+import { pesos, frecuencias, estimarMontos, kg, fechaCL } from '../services/format.js'
 
 import SelectorTurno from '../components/SelectorTurno.vue'
-import { fechaCorta } from '../services/agenda.js'
+
 
 const selector = ref(null)
+const revision = ref(null)
 const route = useRoute()
 const router = useRouter()
 const servicio = ref(null)
@@ -20,7 +21,8 @@ const form = reactive({
   fechaPreferida: '', franjaHoraria: '', frecuencia: '', observaciones: '',
   tipoDocumento: 'BOLETA_SIMULADA', rutReceptor: '', razonSocialReceptor: '', giro: '', aceptaPolitica: false
 })
-const montos = computed(() => servicio.value ? estimarMontos(servicio.value.tarifa, servicio.value.unidad, form.pesoEstimadoKg) : null)
+const exceso = computed(() => servicio.value && form.pesoEstimadoKg > servicio.value.maxKg)
+const montos = computed(() => servicio.value && !exceso.value ? estimarMontos(servicio.value.tarifa, servicio.value.unidad, form.pesoEstimadoKg) : null)
 onMounted(async () => {
   try {
     servicio.value = await api('/servicios/' + route.params.id)
@@ -29,8 +31,13 @@ onMounted(async () => {
   } catch (e) { error.value = e.message }
   finally { loading.value = false }
 })
+function revisar() {
+  if (busy.value || !form.franjaHoraria || !montos.value) return
+  error.value = ''
+  revision.value.showModal()
+}
 async function contratar() {
-  if (busy.value || !form.franjaHoraria) return
+  if (busy.value || !form.franjaHoraria || !montos.value || !revision.value.open) return
   busy.value = true
   error.value = ''
   campos.value = {}
@@ -45,6 +52,7 @@ async function contratar() {
     await router.push({ path: '/mis-contratos', query: { nuevo: creado.codigo } })
   } catch (e) {
     error.value = e.message
+    revision.value.close()
     campos.value = e.campos || {}
     if (e.status === 409 || /anticipación|posterior a hoy/.test(e.message)) selector.value.actualizar()
   } finally { busy.value = false }
@@ -61,16 +69,23 @@ async function contratar() {
       <p>Los campos marcados con * son obligatorios.</p>
     </section>
     <div class="form-layout">
-      <form class="card" @submit.prevent="contratar">
+      <form class="card" @submit.prevent="revisar">
         <h2>Datos de recolección</h2>
         <div class="form-grid">
           <label>Material<input :value="form.material" readonly /></label>
-          <label>Peso estimado (kg) *<input v-model.number="form.pesoEstimadoKg" type="number" placeholder="Ej. 12,5" min="0.01" max="100000" step="0.01" required /></label>
-          <label class="wide">Dirección *<input v-model.trim="form.direccionRetiro" maxlength="200" placeholder="Calle y número" required /></label>
+          <label>Peso estimado (kg) *
+            <input v-model.number="form.pesoEstimadoKg" type="number" placeholder="Ej. 12,5" min="0.01"
+                   :max="servicio.maxKg" step="0.01" :aria-invalid="!!exceso" aria-describedby="peso-ayuda" required />
+            <small id="peso-ayuda" :class="{ alerta: exceso }" aria-live="polite">
+              {{ exceso ? 'Superas el máximo de ' : 'Hasta ' }}{{ kg(servicio.maxKg) }} por retiro
+            </small>
+          </label>
+          <label class="wide">Dirección *<input v-model.trim="form.direccionRetiro" minlength="5" maxlength="200" placeholder="Calle y número o referencia" required /></label>
           <label>Comuna *<select v-model="form.comuna" required><option value="" disabled>Seleccionar</option><option v-for="c in servicio.comunas" :key="c">{{ c }}</option></select></label>
           <label>Frecuencia *<select v-model="form.frecuencia" required><option value="" disabled>Seleccionar</option><option v-for="f in servicio.frecuencias" :key="f" :value="f">{{ frecuencias[f] }}</option></select></label>
           <p v-if="form.frecuencia && form.frecuencia !== 'UNICA'" class="note wide">El prototipo registra la frecuencia solicitada y programa un único retiro.</p>
-          <SelectorTurno ref="selector" v-model:fecha="form.fechaPreferida" v-model:franja="form.franjaHoraria" />
+          <SelectorTurno ref="selector" :peso="form.pesoEstimadoKg" :exceso="exceso"
+                         v-model:fecha="form.fechaPreferida" v-model:franja="form.franjaHoraria" />
           <label class="wide">Observaciones<textarea v-model="form.observaciones" maxlength="400" rows="3"></textarea></label>
         </div>
         <h2>Documento simulado</h2>
@@ -85,13 +100,15 @@ async function contratar() {
         <div v-if="error" class="error" role="alert">
           {{ error }}<ul v-if="Object.keys(campos).length"><li v-for="(mensaje, campo) in campos" :key="campo">{{ campo }} — {{ mensaje }}</li></ul>
         </div>
-        <button class="primary" :disabled="busy || !form.franjaHoraria">{{ busy ? 'Guardando…' : 'Confirmar contratación' }}</button>
+        <button class="primary" :disabled="busy || !form.franjaHoraria || !montos">Revisar contratación</button>
       </form>
       <aside class="card summary">
         <h2>Resumen de contratación</h2>
         <p class="tag">{{ servicio.material }}</p>
-        <p v-if="form.fechaPreferida">{{ fechaCorta(form.fechaPreferida) }} · {{ form.franjaHoraria || 'Elige una franja' }}</p>
+        <p v-if="form.fechaPreferida">{{ fechaCL(form.fechaPreferida) }} · {{ form.franjaHoraria || 'Elige una franja' }}</p>
+        <p v-if="form.comuna">{{ form.direccionRetiro }} · {{ form.comuna }}</p>
         <dl class="montos">
+          <dt>Peso estimado</dt><dd>{{ form.pesoEstimadoKg > 0 ? kg(form.pesoEstimadoKg) : '—' }}</dd>
           <dt>Tarifa neta</dt><dd>{{ pesos(servicio.tarifa) }} / {{ servicio.unidad }}</dd>
           <dt>Neto</dt><dd>{{ montos ? pesos(montos.neto) : '—' }}</dd>
           <dt>IVA (19 %)</dt><dd>{{ montos ? pesos(montos.iva) : '—' }}</dd>
@@ -100,5 +117,25 @@ async function contratar() {
         <p class="note">Al contratar se reserva un cupo. El administrador confirma la programación. El documento simulado se calcula con el peso estimado o la tarifa fija.</p>
       </aside>
     </div>
+    <dialog ref="revision" aria-labelledby="titulo-revision" @cancel="busy && $event.preventDefault()">
+      <p class="eyebrow">Último paso</p>
+      <h2 id="titulo-revision">Confirma los datos del retiro</h2>
+      <p>{{ servicio.nombre }} · {{ kg(form.pesoEstimadoKg) }}</p>
+      <p>{{ form.direccionRetiro }}, {{ form.comuna }}<br>{{ fechaCL(form.fechaPreferida) }} · {{ form.franjaHoraria }}</p>
+      <p>{{ form.tipoDocumento === 'FACTURA_SIMULADA' ? 'Factura simulada · ' + form.razonSocialReceptor : 'Boleta simulada' }}</p>
+      <p class="price">Total {{ pesos(montos?.total) }}</p>
+      <p class="note">Al confirmar se reserva un cupo y se genera un documento simulado para este retiro.</p>
+      <div class="button-row">
+        <button type="button" class="secondary" :disabled="busy" @click="revision.close()">Volver a editar</button>
+        <button type="button" class="primary" :disabled="busy" @click="contratar">{{ busy ? 'Guardando…' : 'Confirmar contratación' }}</button>
+      </div>
+    </dialog>
   </template>
 </template>
+
+<style scoped>
+dialog { width: min(480px, 94vw); color: inherit; border: 1px solid var(--border); border-radius: 16px; padding: 26px; overflow-wrap: anywhere; }
+dialog::backdrop { background: #0b2e2499; }
+.alerta { color: #9c2922; }
+input[aria-invalid=true] { border-color: #9c2922; }
+</style>

@@ -26,16 +26,15 @@ public interface ContratoServicioRepository extends JpaRepository<ContratoServic
     interface Ocupacion {
         LocalDate getFecha();
         String getFranja();
-        long getCantidad();
+        Double getKilos();
     }
 
     @Query("""
         select coalesce(c.fechaProgramada, f.fechaPreferida) as fecha,
-               f.franjaHoraria as franja, count(c) as cantidad
+               f.franjaHoraria as franja, f.pesoEstimadoKg as kilos
         from ContratoServicio c join c.formulario f
         where c.estado <> com.example.demo.entity.EstadoContrato.CANCELADO
           and coalesce(c.fechaProgramada, f.fechaPreferida) between :desde and :hasta
-        group by coalesce(c.fechaProgramada, f.fechaPreferida), f.franjaHoraria
         """)
     List<Ocupacion> ocupacion(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
 

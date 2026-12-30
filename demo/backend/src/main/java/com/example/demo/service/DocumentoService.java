@@ -46,11 +46,17 @@ public class DocumentoService {
         DocumentoTributarioSimulado documento = buscar(contratoId);
         if ("ACEPTADO".equals(documento.getEstadoSiiSimulado())) return dto(documento);
         int intento = documento.getIntentos() == null ? 1 : documento.getIntentos() + 1;
+        // Los documentos anteriores al historial solo conservan su última respuesta.
+        if (intento > 1 && documento.getHistorial().isEmpty()) {
+            documento.getHistorial().add(ultimoConocido(documento));
+        }
         documento.setIntentos(intento);
         SimuladorSii.Recepcion recepcion = modo.recibir(intento);
         documento.setEstadoSiiSimulado(recepcion.estado());
         documento.setDetalleRecepcion(recepcion.detalle());
-        documento.setFechaEmision("ACEPTADO".equals(recepcion.estado()) ? LocalDateTime.now(reloj) : null);
+        LocalDateTime ahora = LocalDateTime.now(reloj);
+        documento.setFechaEmision("ACEPTADO".equals(recepcion.estado()) ? ahora : null);
+        documento.getHistorial().add(new IntentoRecepcion(intento, ahora, recepcion.estado(), recepcion.detalle()));
         return dto(documento);
     }
 
@@ -60,14 +66,17 @@ public class DocumentoService {
         return dto(buscar(contratoId));
     }
 
+    public record Archivo(String nombre, byte[] contenido) {}
+
     @Transactional(readOnly = true)
-    public byte[] descargar(String email, Long contratoId) throws IOException {
+    public Archivo descargar(String email, Long contratoId) throws IOException {
         exigirVigente(contratos.accesible(email, contratoId, false));
         DocumentoTributarioSimulado documento = buscar(contratoId);
         if (!"ACEPTADO".equals(documento.getEstadoSiiSimulado())) {
             throw ApiException.conflicto("El documento aún no fue aceptado");
         }
-        return pdf.generar(documento);
+        String folio = documento.getFolioSimulado().replaceAll("[^A-Za-z0-9_-]", "_");
+        return new Archivo(folio + ".pdf", pdf.generar(documento));
     }
 
     private DocumentoTributarioSimulado buscar(Long id) {
@@ -80,15 +89,24 @@ public class DocumentoService {
         }
     }
 
+    private IntentoRecepcion ultimoConocido(DocumentoTributarioSimulado d) {
+        return new IntentoRecepcion(d.getIntentos(), d.getFechaEmision(),
+                d.getEstadoSiiSimulado(), d.getDetalleRecepcion());
+    }
+
     private Documento dto(DocumentoTributarioSimulado d) {
         ContratoServicio c = d.getContrato();
         // Se conserva la respuesta histórica del simulador, incluso si se cancela el retiro.
         boolean cancelado = c.getEstado() == EstadoContrato.CANCELADO;
+        var historial = List.copyOf(d.getHistorial());
+        if (historial.isEmpty() && d.getIntentos() != null && d.getIntentos() > 0) {
+            historial = List.of(ultimoConocido(d));
+        }
         return new Documento(d.getId(), d.getFolioSimulado(), d.getTipoDocumento(), d.getFechaEmision(),
                 d.getMontoNeto(), d.getIva(), d.getMontoTotal(), cancelado ? "ANULADO" : d.getEstadoSiiSimulado(),
                 d.getIntentos() == null ? 0 : d.getIntentos(),
                 cancelado ? "Sin efecto por cancelación del retiro." : d.getDetalleRecepcion(),
                 c.getId(), c.getCodigoSeguimiento(), c.getCliente().getNombre(),
-                d.getRazonSocialReceptor(), d.getRutReceptor(), d.getGiro());
+                d.getRazonSocialReceptor(), d.getRutReceptor(), d.getGiro(), c.getFechaContratacion(), historial);
     }
 }

@@ -43,3 +43,13 @@ export function estimarMontos(tarifa, unidad, kilos) {
   const iva = Math.floor((neto * 19 + 50) / 100)
   return { neto, iva, total: neto + iva }
 }
+
+export function fechaCL(valor) {
+  if (!valor) return 'Sin registro'
+  const [fecha, hora] = valor.split('T')
+  return fecha.split('-').reverse().join('/') + (hora ? ' ' + hora.slice(0, 5) : '')
+}
+
+export function kg(valor) {
+  return Number(valor).toLocaleString('es-CL', { maximumFractionDigits: 2 }) + ' kg'
+}

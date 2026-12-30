@@ -50,25 +50,33 @@ public class DocumentoPdf {
         texto(lienzo, normal, 11, TINTA, 370, 685, "Emisión   " + fecha);
         texto(lienzo, normal, 10, TINTA, 48, 662, "Contrato   " + c.getCodigoSeguimiento());
 
-        texto(lienzo, negrita, 11, VERDE, 48, 614, "RECEPTOR");
-        float y = campo(lienzo, normal, 590, d.getRazonSocialReceptor());
+        texto(lienzo, negrita, 11, VERDE, 48, 628, "RECEPTOR");
+        float y = campo(lienzo, normal, 606, d.getRazonSocialReceptor());
         y = campo(lienzo, normal, y, "RUT   " + d.getRutReceptor());
-        if (d.getGiro() != null) campo(lienzo, normal, y, "Giro   " + d.getGiro());
+        if (d.getGiro() != null) y = campo(lienzo, normal, y, "Giro   " + d.getGiro());
 
-        texto(lienzo, negrita, 11, VERDE, 48, 462, "SERVICIO CONTRATADO");
-        y = campo(lienzo, normal, 438, c.getNombreServicioContratado() != null
-                ? c.getNombreServicioContratado() : c.getServicio().getNombre());
-        y = campo(lienzo, normal, y, "Material   " + (c.getMaterialContratado() != null
-                ? c.getMaterialContratado() : c.getServicio().getCategoria().getNombre()));
-        y = campo(lienzo, normal, y, "Peso estimado   " + pesos.format(c.getFormulario().getPesoEstimadoKg()) + " kg");
+        y = Math.min(y - 8, 514);
+        texto(lienzo, negrita, 11, VERDE, 48, y, "SERVICIO CONTRATADO");
+        String nombre = c.getNombreServicioContratado() != null
+                ? c.getNombreServicioContratado() : c.getServicio().getNombre();
+        String material = c.getMaterialContratado() != null
+                ? c.getMaterialContratado() : c.getServicio().getCategoria().getNombre();
+        y = campo(lienzo, normal, y - 21, nombre + "   /   " + material);
+        var f = c.getFormulario();
         String tarifa = c.getTarifaAplicada() == null || c.getUnidadAplicada() == null
                 ? "Sin registro" : "$" + pesos.format(c.getTarifaAplicada()) + " / " + c.getUnidadAplicada();
-        campo(lienzo, normal, y, "Tarifa neta   " + tarifa);
+        y = campo(lienzo, normal, y, "Peso estimado   " + pesos.format(f.getPesoEstimadoKg())
+                + " kg     /     Tarifa neta   " + tarifa);
+        // Mostrar la solicitud original para que reprogramar no altere el comprobante emitido.
+        texto(lienzo, negrita, 11, VERDE, 48, y - 9, "RETIRO SOLICITADO");
+        y = campo(lienzo, normal, y - 30, f.getFechaPreferida().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                + "   /   " + f.getFranjaHoraria());
+        campo(lienzo, normal, y, f.getDireccionRetiro() + ", " + f.getComuna());
 
-        importe(lienzo, normal, 273, "Neto", d.getMontoNeto(), pesos);
-        importe(lienzo, normal, 247, "IVA 19%", d.getIva(), pesos);
-        fondo(lienzo, 174, 48, SUAVE);
-        importe(lienzo, negrita, 193, "Total CLP", d.getMontoTotal(), pesos);
+        importe(lienzo, normal, 232, "Neto", d.getMontoNeto(), pesos);
+        importe(lienzo, normal, 208, "IVA 19%", d.getIva(), pesos);
+        fondo(lienzo, 142, 46, SUAVE);
+        importe(lienzo, negrita, 159, "Total CLP", d.getMontoTotal(), pesos);
         texto(lienzo, negrita, 11, VERDE, 48, 113, "Estado SII simulado   /   " + d.getEstadoSiiSimulado());
         texto(lienzo, normal, 10, TINTA, 48, 88, "Documento de práctica. Los montos se fijaron al contratar el retiro.");
         texto(lienzo, normal, 10, TINTA, 48, 68, "Consulta la vigencia del folio en la plataforma PVAP.");
@@ -95,18 +103,18 @@ public class DocumentoPdf {
             String caracter = new String(Character.toChars(cp));
             try { fuente.encode(caracter); }
             catch (IllegalArgumentException ex) { caracter = "?"; }
-            float avance = fuente.getStringWidth(caracter) * 0.011f;
+            float avance = fuente.getStringWidth(caracter) * 0.010f;
             if (ancho + avance > 498) {
-                texto(out, fuente, 11, TINTA, 48, y, linea.toString());
-                y -= 15;
+                texto(out, fuente, 10, TINTA, 48, y, linea.toString());
+                y -= 12;
                 linea.setLength(0);
                 ancho = 0;
             }
             linea.append(caracter);
             ancho += avance;
         }
-        texto(out, fuente, 11, TINTA, 48, y, linea.toString());
-        return y - 20;
+        texto(out, fuente, 10, TINTA, 48, y, linea.toString());
+        return y - 18;
     }
 
     private void texto(PDPageContentStream out, PDFont fuente, int tamano, Color color,

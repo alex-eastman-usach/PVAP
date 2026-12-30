@@ -12,6 +12,7 @@ export function fechaCorta(iso) {
 
 export function estadoTurno(turno) {
   if (!turno.enPlazo) return 'Fuera de plazo'
+  if (turno.restantesKg === 0 && turno.ocupados < turno.capacidad) return 'Carga completa'
   if (!turno.disponibles) return 'Sin cupos'
   return turno.disponibles === 1 ? '1 cupo libre' : turno.disponibles + ' cupos libres'
 }
@@ -33,4 +34,22 @@ export function agruparDias({ disponibilidad, visitas }) {
   }
   for (const visita of visitas) dias.get(visita.fecha)?.visitas.push(visita)
   return [...dias.values()]
+}
+
+export function cabeEnTurno(turno, peso) {
+  return turno.enPlazo && turno.disponibles > 0 && !(Number(peso) > turno.restantesKg)
+}
+
+// Una coincidencia sirve para revisar el recorrido, no presupone que haya dos camiones.
+export function recorridosCompartidos(visitas) {
+  const grupos = new Map()
+  for (const v of visitas) {
+    if (!v.encargado || v.estado !== 'PROGRAMADO') continue
+    const clave = v.franja + '/' + v.encargado.trim().toLocaleLowerCase('es-CL')
+    if (!grupos.has(clave)) grupos.set(clave, { encargado: v.encargado, franja: v.franja, comunas: new Set(), cantidad: 0 })
+    const grupo = grupos.get(clave)
+    grupo.cantidad++
+    grupo.comunas.add(v.comuna)
+  }
+  return [...grupos.values()].filter(g => g.cantidad > 1)
 }

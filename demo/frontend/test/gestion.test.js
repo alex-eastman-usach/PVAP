@@ -29,7 +29,7 @@ const lista = [
 ]
 
 test('el total incluye solo documentos aceptados y vigentes', () => {
-  assert.deepEqual(resumen(lista), { aceptados: 1, porResolver: 2, total: 1785 })
+  assert.deepEqual(resumen(lista), { aceptados: 1, porResolver: 2, anulados: 1, total: 1785 })
   assert.equal(resumen([]).total, 0)
 })
 test('las búsquedas se combinan con tipo y estado', () => {

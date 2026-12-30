@@ -6,6 +6,7 @@ import com.example.demo.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.*;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -42,6 +43,12 @@ public class ContratoService {
         if (!reglas.frecuencias().contains(entrada.frecuencia())) {
             throw ApiException.invalido("Frecuencia no disponible");
         }
+        if (entrada.pesoEstimadoKg().compareTo(reglas.maxKg()) > 0) {
+            throw ApiException.invalido("El máximo por retiro de " + reglas.material() + " es " + reglas.maxKg() + " kg");
+        }
+        if (!direccionValida(entrada.direccionRetiro())) {
+            throw ApiException.invalido("Indica el nombre de la calle y un número o referencia para el retiro");
+        }
         CalculoTarifa.Montos montos;
         try {
             montos = CalculoTarifa.calcular(servicio.getPrecioBase(), servicio.getUnidadMedida(), entrada.pesoEstimadoKg());
@@ -63,7 +70,7 @@ public class ContratoService {
         formulario.setDireccionRetiro(entrada.direccionRetiro().trim());
         formulario.setComuna(comuna);
         formulario.setFechaPreferida(entrada.fechaPreferida());
-        formulario.setFranjaHoraria(agenda.reservar(entrada.fechaPreferida(), entrada.franjaHoraria(), null));
+        formulario.setFranjaHoraria(agenda.reservar(entrada.fechaPreferida(), entrada.franjaHoraria(), null, entrada.pesoEstimadoKg()));
         formulario.setPesoEstimadoKg(entrada.pesoEstimadoKg().doubleValue());
         formulario.setFrecuencia(entrada.frecuencia());
         formulario.setObservaciones(entrada.observaciones());
@@ -146,10 +153,11 @@ public class ContratoService {
         }
         FormularioRecoleccion formulario = contrato.getFormulario();
         LocalDate actual = contrato.getFechaProgramada() == null ? formulario.getFechaPreferida() : contrato.getFechaProgramada();
-        agenda.reservar(entrada.fechaProgramada(), formulario.getFranjaHoraria(), actual);
+        agenda.reservar(entrada.fechaProgramada(), formulario.getFranjaHoraria(), actual,
+                BigDecimal.valueOf(formulario.getPesoEstimadoKg()));
         contrato.setFechaProgramada(entrada.fechaProgramada());
         contrato.setEncargado(entrada.encargado().trim());
-        contrato.setRuta(entrada.ruta());
+        contrato.setRuta(entrada.ruta() == null ? null : entrada.ruta().trim());
         contrato.setEstado(EstadoContrato.PROGRAMADO);
         return dto(contrato);
     }
@@ -208,6 +216,11 @@ public class ContratoService {
         Usuario usuario = cuentas.obtener(email);
         if (usuario.getRol() != rol) throw ApiException.prohibido();
         return usuario;
+    }
+
+    private boolean direccionValida(String valor) {
+        String texto = valor.trim();
+        return texto.length() >= 5 && texto.codePoints().anyMatch(Character::isLetter);
     }
 
     private boolean vacio(String valor) {

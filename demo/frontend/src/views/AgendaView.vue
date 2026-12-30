@@ -1,8 +1,8 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../services/api.js'
-import { agruparDias, estadoTurno, fechaCorta, mapa, sumarDias } from '../services/agenda.js'
-import { estados } from '../services/format.js'
+import { agruparDias, estadoTurno, fechaCorta, mapa, sumarDias, recorridosCompartidos } from '../services/agenda.js'
+import { estados, kg } from '../services/format.js'
 
 const semana = ref([])
 const indice = ref(0)
@@ -11,6 +11,7 @@ const cargando = ref(false)
 const dia = computed(() => semana.value[indice.value])
 const desde = computed(() => semana.value[0]?.fecha)
 const kilos = computed(() => dia.value.visitas.reduce((total, v) => total + v.kilos, 0))
+const recorridos = computed(() => recorridosCompartidos(dia.value?.visitas || []))
 const titulo = computed(() => new Intl.DateTimeFormat('es-CL', {
   weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
 }).format(new Date(dia.value.fecha + 'T12:00:00Z')))
@@ -69,8 +70,18 @@ onMounted(() => cargar())
           <strong>{{ t.franja }}</strong>
           <meter :value="t.ocupados" min="0" :max="Math.max(t.capacidad, 1)" :aria-label="'Ocupación ' + t.franja"></meter>
           <span>{{ t.ocupados }} de {{ t.capacidad }} ocupados · {{ t.ocupados > t.capacidad ? 'Revisar sobrecupo' : estadoTurno(t) }}</span>
+          <div class="peso-turno">
+            <span>Carga estimada</span>
+            <strong>{{ kg(t.reservadosKg) }} de {{ kg(t.limiteKg) }}</strong>
+          </div>
+          <meter :value="t.reservadosKg" min="0" :max="t.limiteKg" :aria-label="'Carga en kg de ' + t.franja"></meter>
+          <strong v-if="t.reservadosKg > t.limiteKg" class="exceso">Revisar exceso de carga</strong>
         </div>
       </div>
+      <p class="aviso-ruta" v-for="r in recorridos" :key="r.franja + r.encargado">
+        <strong>Revisar recorrido</strong> · {{ r.encargado }} tiene {{ r.cantidad }} retiros en el turno de {{ r.franja.toLowerCase() }}
+        ({{ [...r.comunas].join(', ') }}). Verifica que alcance el tiempo de traslado.
+      </p>
       <p v-if="!dia.visitas.length" class="sin-visitas">No hay visitas para este día.</p>
       <template v-else>
         <section class="visita" v-for="v in dia.visitas" :key="v.id">
@@ -100,6 +111,9 @@ onMounted(() => cargar())
 .capacidad { display: grid; gap: 5px; font-size: .9rem; padding: 14px; border-radius: 8px; background: #f3f7f1; }
 meter { width: 100%; height: 16px; accent-color: var(--green); }
 .visita { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 21px 0; margin-top: 12px; border-top: 1px solid var(--border); }
+.peso-turno { display: flex; flex-wrap: wrap; gap: 4px; justify-content: space-between; margin-top: 7px; font-size: .9rem; }
+.aviso-ruta { border-left: 4px solid #b47c13; background: #fff7e5; padding: 12px 16px; margin: 15px 0; }
+.exceso { color: #8a2521; }
 .visita svg { margin-left: 6px; }
 .visita h3 { margin: 12px 0 4px; }
 .visita p, .aviso-mapa { margin: 0; }
