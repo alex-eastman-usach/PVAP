@@ -106,3 +106,42 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 18px 0; }
   .summary { position: static; grid-row: 1; }
   .heading-row { align-items: flex-start; }
 }
+
+.selector { min-width: 0; padding: 18px; margin: 0 0 18px; border: 1px solid var(--border); border-radius: 10px; }
+.selector legend { font-weight: 700; padding: 0 6px; }
+.turnos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 218px), 1fr)); gap: 10px; }
+.turno { flex-direction: row; padding: 12px; gap: 10px; border: 1px solid var(--border); border-radius: 8px; margin: 0; cursor: pointer; align-items: center; }
+.turno input { width: 18px; min-height: 18px; margin: 0; accent-color: var(--green); }
+.turno small, .doc-data small { display: block; color: var(--muted); font-weight: 450; }
+.marcado { background: #e8f4e5; border-color: var(--green); }
+.agotado { background: #f4f5f2; color: var(--muted); cursor: default; }
+.enlace { border: 0; padding: 0; background: transparent; text-decoration: underline; color: var(--green); font-weight: 650; }
+.montos { display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
+.montos dd { text-align: right; }
+.acciones-doc, .metricas { display: flex; gap: 16px; flex-wrap: wrap; }
+.acciones-doc { justify-content: space-between; align-items: center; padding-top: 14px; border-top: 1px solid var(--border); }
+.acciones-doc p, .metricas dd { margin: 0; }
+.doc-data { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.status[data-state="ACEPTADO"] { background: #e0f2d9; color: #245c39; }
+.status[data-state="RECHAZADO"] { background: #fbe5e1; color: #902d26; }
+.status[data-state="ANULADO"] { background: #edeff0; color: #4a5556; }
+.filtros label { flex: 1; min-width: min(100%, 165px); }
+.filtros label:first-child { flex: 2; min-width: min(100%, 240px); }
+.metricas { background: var(--deep); color: #fff; padding: 18px 24px; border-radius: 12px; }
+.metricas div { flex: 1; min-width: 105px; }
+.metricas dt { color: #c3e6d0; }
+.metricas dd { font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.metricas div:last-child { flex: 1.4; }
+.stack { grid-template-columns: minmax(0, 1fr); }
+input, select, label, .contract-header > div, .form-layout > *, .management, .management form { min-width: 0; }
+button:disabled { cursor: not-allowed; }
+@media (max-width: 680px) {
+  .doc-data { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .doc-data div:first-child { grid-column: 1 / -1; }
+  .metricas { padding: 14px 18px; }
+  .metricas div { flex-basis: 40%; }
+  .metricas dd { font-size: 1.2rem; }
+  .account { justify-content: space-between; width: 100%; }
+  nav { order: 3; gap: 12px; }
+  .form-layout, .login-layout, .form-grid { grid-template-columns: minmax(0, 1fr); }
+}

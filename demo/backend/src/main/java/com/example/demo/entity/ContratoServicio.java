@@ -23,7 +23,7 @@ public class ContratoServicio {
     private String codigoSeguimiento;
 
     @Column(nullable = false)
-    private LocalDateTime fechaContratacion = LocalDateTime.now();
+    private LocalDateTime fechaContratacion;
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal montoTotal;

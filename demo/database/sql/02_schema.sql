@@ -78,6 +78,24 @@ CREATE TABLE IF NOT EXISTS documentos_tributarios_simulados (
     contrato_id BIGINT NOT NULL UNIQUE REFERENCES contratos_servicio(id)
 );
 
+-- Historial de nuevos intentos. Los documentos existentes se conservan sin inventar fechas.
+CREATE TABLE IF NOT EXISTS intentos_documento (
+    documento_id BIGINT NOT NULL REFERENCES documentos_tributarios_simulados(id) ON DELETE CASCADE,
+    numero INTEGER NOT NULL CHECK (numero > 0),
+    fecha TIMESTAMP(6),
+    estado VARCHAR(30) NOT NULL,
+    detalle VARCHAR(200),
+    PRIMARY KEY (documento_id, numero)
+);
+
+-- Dos cupos por turno como supuesto inicial. Al repetir el script se conservan los ajustes.
+CREATE TABLE IF NOT EXISTS cupos_franja (
+    franja VARCHAR(12) PRIMARY KEY CHECK (franja IN ('MANANA', 'TARDE')),
+    capacidad INTEGER NOT NULL CHECK (capacidad >= 0)
+);
+INSERT INTO cupos_franja (franja, capacidad) VALUES ('MANANA', 2), ('TARDE', 2)
+ON CONFLICT (franja) DO NOTHING;
+
 -- Permisos para el usuario de aplicación pvap_dev (en caso de ejecutar este script como superusuario)
 GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO pvap_dev;
 GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO pvap_dev;

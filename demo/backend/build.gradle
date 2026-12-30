@@ -22,7 +22,9 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.boot:spring-boot-starter-web'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
-	implementation 'org.apache.pdfbox:pdfbox:3.0.5'
+	implementation('org.apache.pdfbox:pdfbox:3.0.5') {
+        exclude group: 'commons-logging', module: 'commons-logging' // Spring aporta spring-jcl.
+    }
 	compileOnly 'org.projectlombok:lombok'
 	annotationProcessor 'org.projectlombok:lombok'
 	runtimeOnly 'org.postgresql:postgresql'
@@ -34,4 +36,19 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+}
+
+// Ensayo opcional en memoria. H2 no entra en el artefacto de PostgreSQL.
+configurations { practica }
+dependencies { practica 'com.h2database:h2' }
+
+tasks.register('demoLocal', JavaExec) {
+    group = 'application'
+    description = 'Inicia una demostración temporal en 127.0.0.1 con datos ficticios'
+    classpath = sourceSets.main.runtimeClasspath + configurations.practica
+    mainClass = 'com.example.demo.DemoApplication'
+    args '--spring.profiles.active=local',
+         '--spring.datasource.url=jdbc:h2:mem:pvap_demo;MODE=PostgreSQL;DB_CLOSE_DELAY=-1',
+         '--spring.datasource.username=sa', '--spring.datasource.password=',
+         '--spring.jpa.hibernate.ddl-auto=create-drop'
 }

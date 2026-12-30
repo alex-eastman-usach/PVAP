@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import java.io.IOException;
 import java.security.Principal;
 import java.util.List;
+import java.time.LocalDate;
 import org.springframework.dao.DataAccessException;
 import org.springframework.transaction.TransactionException;
 import org.slf4j.Logger;
@@ -37,6 +38,21 @@ public class ContratoController {
             LOG.warn("La emisión del documento quedó pendiente para el contrato {}", contrato.id());
         }
         return contrato;
+    }
+
+    @GetMapping("/disponibilidad")
+    public Disponibilidad disponibilidad(Principal principal, @RequestParam(required = false) LocalDate desde) {
+        return contratos.disponibilidad(principal.getName(), desde);
+    }
+
+    @GetMapping("/agenda")
+    public Agenda agenda(Principal principal, @RequestParam(required = false) LocalDate desde) {
+        return contratos.semana(principal.getName(), desde);
+    }
+
+    @GetMapping("/documentos")
+    public List<Documento> listarDocumentos(Principal principal) {
+        return documentos.listar(principal.getName());
     }
 
     @GetMapping("/mis-contratos")
@@ -81,8 +97,9 @@ public class ContratoController {
 
     @GetMapping("/{id}/documento/pdf")
     public ResponseEntity<byte[]> pdf(Principal principal, @PathVariable Long id) throws IOException {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=pvap-" + id + ".pdf")
-                .body(documentos.descargar(principal.getName(), id));
+        var archivo = documentos.descargar(principal.getName(), id);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(archivo.nombre()).build().toString())
+                .body(archivo.contenido());
     }
 }

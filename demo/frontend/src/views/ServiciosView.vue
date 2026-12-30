@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { api } from '../services/api.js'
-import { pesos, frecuencias } from '../services/format.js'
+import { pesos, frecuencias, kg } from '../services/format.js'
 
 const lista = ref([])
 const error = ref('')
@@ -26,9 +26,10 @@ onMounted(async () => {
     <article v-for="servicio in lista" :key="servicio.id" class="card service-card">
       <span class="tag">{{ servicio.material }}</span>
       <h2>{{ servicio.nombre }}</h2>
-      <p>{{ servicio.descripcion }}</p>
+      <p>{{ servicio.detalleMaterial || servicio.descripcion }}</p>
       <p class="price">{{ pesos(servicio.tarifa) }} <small>/ {{ servicio.unidad }} + IVA</small></p>
       <dl>
+        <dt>Máximo por retiro</dt><dd>{{ kg(servicio.maxKg) }}</dd>
         <dt>Cobertura</dt><dd>{{ servicio.comunas.join(', ') }}</dd>
         <dt>Frecuencia</dt><dd>{{ servicio.frecuencias.map(f => frecuencias[f]).join(', ') }}</dd>
       </dl>

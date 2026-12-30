@@ -24,7 +24,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/csrf", "/api/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/servicios/**").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/contratos/mis-contratos").hasRole("CLIENTE")
-                .requestMatchers(HttpMethod.GET, "/api/contratos").hasRole("ADMINISTRADOR")
+                .requestMatchers(HttpMethod.GET, "/api/contratos", "/api/contratos/agenda").hasRole("ADMINISTRADOR")
                 .requestMatchers(HttpMethod.POST, "/api/contratos").hasRole("CLIENTE")
                 .requestMatchers(HttpMethod.PATCH, "/api/contratos/**").hasRole("ADMINISTRADOR")
                 .requestMatchers(HttpMethod.POST, "/api/contratos/*/cierre").hasRole("ADMINISTRADOR")

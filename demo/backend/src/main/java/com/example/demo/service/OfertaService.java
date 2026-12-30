@@ -1,6 +1,7 @@
 package com.example.demo.service;
 
 import com.example.demo.dto.ApiDtos.Oferta;
+import com.example.demo.config.LimitesCarga;
 import com.example.demo.entity.*;
 import com.example.demo.repository.ServicioReciclajeRepository;
 import org.springframework.stereotype.Service;
@@ -13,7 +14,10 @@ import java.util.List;
 public class OfertaService {
     private final ServicioReciclajeRepository servicios;
 
-    public OfertaService(ServicioReciclajeRepository servicios) {
+    private final LimitesCarga limites;
+
+    public OfertaService(ServicioReciclajeRepository servicios, LimitesCarga limites) {
+        this.limites = limites;
         this.servicios = servicios;
     }
 
@@ -34,7 +38,8 @@ public class OfertaService {
         return new Oferta(servicio.getId(), servicio.getNombre(), servicio.getDescripcion(),
                 servicio.getCategoria().getNombre(), servicio.getPrecioBase(),
                 servicio.getUnidadMedida(), valores(servicio.getCobertura()),
-                valores(servicio.getFrecuenciasDisponibles()).stream().map(Frecuencia::valueOf).toList());
+                valores(servicio.getFrecuenciasDisponibles()).stream().map(Frecuencia::valueOf).toList(),
+                limites.porMaterial(servicio.getCategoria().getNombre()), servicio.getCategoria().getDescripcion());
     }
 
     private List<String> valores(String texto) {

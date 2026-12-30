@@ -17,7 +17,7 @@ class ValidadorRutTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"11.111.111-5", "76.123.456-7", "76.987.654-3", "12345", "abc-1", ""})
+    @ValueSource(strings = {"11.111.111-5", "76.123.456-7", "76.987.654-3", "12345", "abc-1", "", "11..111111-1", "1.1111111-1"})
     void rechazaRutConDigitoIncorrectoOFormatoInvalido(String rut) {
         assertFalse(ValidadorRut.esValido(rut));
     }

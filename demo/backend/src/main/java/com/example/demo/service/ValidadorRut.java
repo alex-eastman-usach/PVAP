@@ -13,10 +13,10 @@ public final class ValidadorRut {
         if (rut == null) {
             return false;
         }
-        String limpio = rut.trim().replace(".", "").toUpperCase();
-        if (!limpio.matches("\\d{1,9}-[0-9K]")) {
+        if (!rut.trim().matches("(?:[0-9]{1,9}|[0-9]{1,3}(?:[.][0-9]{3}){1,2})-[0-9Kk]")) {
             return false;
         }
+        String limpio = rut.trim().replace(".", "").toUpperCase();
         String cuerpo = limpio.substring(0, limpio.length() - 2);
         char digitoIngresado = limpio.charAt(limpio.length() - 1);
         return digitoIngresado == calcularDigito(cuerpo);

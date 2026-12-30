@@ -3,6 +3,9 @@ package com.example.demo.entity;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.ArrayList;
+import org.hibernate.annotations.BatchSize;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -50,6 +53,13 @@ public class DocumentoTributarioSimulado {
     private Integer intentos = 0;
     @Column(length = 200)
     private String detalleRecepcion;
+
+    @ElementCollection
+    @CollectionTable(name = "intentos_documento", joinColumns = @JoinColumn(name = "documento_id"),
+            uniqueConstraints = @UniqueConstraint(columnNames = {"documento_id", "numero"}))
+    @OrderBy("numero ASC")
+    @BatchSize(size = 32)
+    private List<IntentoRecepcion> historial = new ArrayList<>();
 
     @OneToOne(optional = false)
     @JoinColumn(name = "contrato_id", nullable = false, unique = true)
