@@ -13,6 +13,42 @@ const route = useRoute()
 const mostrarAviso = ref(true)
 const nuevo = computed(() => mostrarAviso.value && contratos.value.find(c => c.codigo === route.query.nuevo))
 
+const solicitandoId = ref(null)
+const motivoCancelacion = ref('')
+const enviando = ref(false)
+const errorSolicitud = ref('')
+
+function puedeSolicitar(contrato) {
+  return !['COMPLETADO', 'CANCELADO'].includes(contrato.estado) && !contrato.solicitudCancelacion
+}
+
+function abrirSolicitud(id) {
+  solicitandoId.value = id
+  motivoCancelacion.value = ''
+  errorSolicitud.value = ''
+}
+
+function cerrarSolicitud() {
+  solicitandoId.value = null
+  motivoCancelacion.value = ''
+  errorSolicitud.value = ''
+}
+
+async function enviarSolicitud(contrato) {
+  if (enviando.value) return
+  enviando.value = true
+  errorSolicitud.value = ''
+  try {
+    const actualizado = await api(`/contratos/${contrato.id}/solicitar-cancelacion`, {
+      method: 'POST',
+      body: { motivo: motivoCancelacion.value }
+    })
+    contratos.value = contratos.value.map(c => c.id === actualizado.id ? actualizado : c)
+    cerrarSolicitud()
+  } catch (e) { errorSolicitud.value = e.message }
+  finally { enviando.value = false }
+}
+
 async function cargar() {
   loading.value = true
   error.value = ''
@@ -35,7 +71,26 @@ onMounted(cargar)
   <ListadoRetiros v-else :contratos="contratos" v-slot="{ contrato }">
     <article :key="contrato.id" class="card">
       <ContratoDatos :contrato="contrato" />
+      <div v-if="puedeSolicitar(contrato)" class="cancelacion-cliente">
+        <button v-if="solicitandoId !== contrato.id" type="button" class="danger" @click="abrirSolicitud(contrato.id)">
+          Solicitar cancelación
+        </button>
+        <form v-else @submit.prevent="enviarSolicitud(contrato)">
+          <label>Motivo de la solicitud de cancelación *
+            <textarea v-model.trim="motivoCancelacion" maxlength="400" rows="2" required placeholder="Explica brevemente por qué necesitas cancelar este contrato"></textarea>
+          </label>
+          <p v-if="errorSolicitud" class="error" role="alert">{{ errorSolicitud }}</p>
+          <div class="button-row">
+            <button type="submit" class="danger" :disabled="enviando">{{ enviando ? 'Enviando…' : 'Enviar solicitud' }}</button>
+            <button type="button" class="secondary" :disabled="enviando" @click="cerrarSolicitud">Volver</button>
+          </div>
+        </form>
+      </div>
       <DocumentoPanel :contrato-id="contrato.id" />
     </article>
   </ListadoRetiros>
 </template>
+
+<style scoped>
+.cancelacion-cliente { margin: 14px 0; padding-top: 14px; border-top: 1px solid var(--border); }
+</style>

@@ -34,13 +34,15 @@ public final class ApiDtos {
                             @Size(max=200) String ruta) {}
     public record CambiarEstado(@NotNull EstadoContrato estado, @Size(max=400) String motivo) {}
     public record Cerrar(@NotNull @DecimalMin("0.01") @DecimalMax("100000") @Digits(integer=6, fraction=2) BigDecimal pesoRealKg) {}
+    public record SolicitarCancelacion(@NotBlank @Size(max=400) String motivo) {}
+    public record ResolverCancelacion(boolean aprobar, @Size(max=400) String respuesta) {}
     public record Contrato(Long id, String codigo, LocalDateTime fechaContratacion, String cliente,
                            String servicio, String material, BigDecimal montoTotal, EstadoContrato estado,
                            String direccionRetiro, String comuna, LocalDate fechaPreferida,
                            String franjaHoraria, Double pesoEstimadoKg, Frecuencia frecuencia,
                            String observaciones, LocalDate fechaProgramada, String encargado,
                            String ruta, BigDecimal pesoRealKg, LocalDateTime fechaEfectiva,
-                           String motivoCancelacion, boolean puedeIniciar) {}
+                           String motivoCancelacion, boolean puedeIniciar, LocalDate fechaTermino, boolean solicitudCancelacion, String motivoSolicitudCancelacion, String respuestaCancelacion) {}
     public record Disponibilidad(LocalDate hoy, int anticipacionHoras, List<Turno> turnos) {}
     public record Turno(LocalDate fecha, String franja, int capacidad, long ocupados,
                         int disponibles, boolean enPlazo, BigDecimal limiteKg,

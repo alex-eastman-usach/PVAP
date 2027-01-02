@@ -43,7 +43,7 @@ export async function api(path, { method = 'GET', body, form = false } = {}) {
   const data = await response.json().catch(() => null)
   if (!response.ok) {
     if ([401, 403].includes(response.status)) clearCsrf()
-    if (response.status === 401 && path !== '/auth/login') {
+    if (response.status === 401 && path !== '/auth/login' && path !== '/auth/me') {
       window.dispatchEvent(new Event('pvap:sesion-expirada'))
     }
     throw new ApiError(response.status, data)

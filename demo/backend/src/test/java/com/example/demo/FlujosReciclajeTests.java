@@ -83,7 +83,11 @@ class FlujosReciclajeTests {
 
     @Test
     void clienteContrataDocumentoReintentoAdminRetiraYClienteConsulta() throws Exception {
-        mvc.perform(get("/api/servicios")).andExpect(status().isUnauthorized());
+        // Visitante sin sesión puede ver el catálogo público de servicios activos, pero no los contratos.
+        mvc.perform(get("/api/servicios"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/contratos/mis-contratos")).andExpect(status().isUnauthorized());
         MockHttpSession cliente = login("cliente@pvap.test");
         MockHttpSession otro = login("otro@pvap.test");
         MockHttpSession admin = login("admin@pvap.test");
@@ -470,6 +474,73 @@ class FlujosReciclajeTests {
                 .andExpect(jsonPath("$.historial[0].estado").value("PENDIENTE"))
                 .andExpect(jsonPath("$.historial[1].estado").value("ACEPTADO"))
                 .andExpect(jsonPath("$.historial[1].fecha").value("2026-12-10T09:20:00"));
+    }
+
+    @Test
+    void rangoDeContratoYSolicitudDeCancelacionConValidacionAdmin() throws Exception {
+        MockHttpSession cliente = login("cliente@pvap.test");
+        MockHttpSession otro = login("otro@pvap.test");
+        MockHttpSession admin = login("admin@pvap.test");
+
+        Map<String, Object> entrada = solicitud();
+        entrada.put("frecuencia", "SEMANAL");
+        MvcResult creado = mvc.perform(post("/api/contratos").session(cliente).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(entrada)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fechaPreferida").value(HOY.plusDays(1).toString()))
+                .andExpect(jsonPath("$.fechaTermino").value(HOY.plusDays(7).toString()))
+                .andExpect(jsonPath("$.solicitudCancelacion").value(false))
+                .andReturn();
+        long id = json.readTree(creado.getResponse().getContentAsString()).get("id").asLong();
+        String ruta = "/api/contratos/" + id;
+
+        // Otro cliente no puede solicitar cancelación sobre un contrato ajeno.
+        mvc.perform(post(ruta + "/solicitar-cancelacion").session(otro).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"No es mio\"}"))
+                .andExpect(status().isForbidden());
+
+        // Cliente envía solicitud de cancelación.
+        mvc.perform(post(ruta + "/solicitar-cancelacion").session(cliente).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"Cambio de horario de bodega\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.solicitudCancelacion").value(true))
+                .andExpect(jsonPath("$.motivoSolicitudCancelacion").value("Cambio de horario de bodega"))
+                .andExpect(jsonPath("$.estado").value("PENDIENTE_RECOLECCION"));
+
+        // No permite duplicar una solicitud pendiente.
+        mvc.perform(post(ruta + "/solicitar-cancelacion").session(cliente).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"Segundo intento\"}"))
+                .andExpect(status().isConflict());
+
+        // Admin no puede rechazar sin indicar motivo.
+        mvc.perform(post(ruta + "/resolver-cancelacion").session(admin).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"aprobar\":false,\"respuesta\":\"\"}"))
+                .andExpect(status().isBadRequest());
+
+        // Admin rechaza la solicitud -> el contrato sigue activo con la respuesta registrada.
+        mvc.perform(post(ruta + "/resolver-cancelacion").session(admin).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"aprobar\":false,\"respuesta\":\"Ruta ya asignada\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.solicitudCancelacion").value(false))
+                .andExpect(jsonPath("$.respuestaCancelacion").value("Ruta ya asignada"))
+                .andExpect(jsonPath("$.estado").value("PENDIENTE_RECOLECCION"));
+
+        // Cliente vuelve a solicitar y esta vez el admin aprueba -> contrato pasa a CANCELADO y documento a ANULADO.
+        mvc.perform(post(ruta + "/solicitar-cancelacion").session(cliente).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"Cierre temporal\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.solicitudCancelacion").value(true));
+
+        mvc.perform(post(ruta + "/resolver-cancelacion").session(admin).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"aprobar\":true,\"respuesta\":\"Aprobada por administración\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.solicitudCancelacion").value(false))
+                .andExpect(jsonPath("$.estado").value("CANCELADO"))
+                .andExpect(jsonPath("$.respuestaCancelacion").value("Aprobada por administración"));
+
+        mvc.perform(get(ruta + "/documento").session(cliente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("ANULADO"));
     }
 
     private MockHttpSession login(String email) throws Exception {
