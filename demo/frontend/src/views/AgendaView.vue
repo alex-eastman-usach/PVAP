@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { api } from '../services/api.js'
 import { agruparDias, estadoTurno, fechaCorta, mapa, sumarDias, recorridosCompartidos } from '../services/agenda.js'
 import { estados, kg } from '../services/format.js'
+import MapaRuta from '../components/MapaRuta.vue'
 
 const semana = ref([])
 const indice = ref(0)
@@ -82,6 +83,7 @@ onMounted(() => cargar())
         <strong>Revisar recorrido</strong> · {{ r.encargado }} tiene {{ r.cantidad }} retiros en el turno de {{ r.franja.toLowerCase() }}
         ({{ [...r.comunas].join(', ') }}). Verifica que alcance el tiempo de traslado.
       </p>
+      <MapaRuta :visitas="dia.visitas" :turnos="dia.turnos" :fecha="dia.fecha" />
       <p v-if="!dia.visitas.length" class="sin-visitas">No hay visitas para este día.</p>
       <template v-else>
         <section class="visita" v-for="v in dia.visitas" :key="v.id">

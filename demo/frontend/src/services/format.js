@@ -53,3 +53,24 @@ export function fechaCL(valor) {
 export function kg(valor) {
   return Number(valor).toLocaleString('es-CL', { maximumFractionDigits: 2 }) + ' kg'
 }
+
+function sumarMes(iso) {
+  const [anio, mes, dia] = iso.split('-').map(Number)
+  const fecha = new Date(Date.UTC(anio, mes, 1))
+  const ultimoDia = new Date(Date.UTC(fecha.getUTCFullYear(), fecha.getUTCMonth() + 1, 0)).getUTCDate()
+  fecha.setUTCDate(Math.min(dia, ultimoDia))
+  return fecha.toISOString().slice(0, 10)
+}
+
+export function calcularFechaTermino(fechaIso, frecuencia) {
+  if (!fechaIso || !frecuencia) return ''
+  if (frecuencia === 'SEMANAL') return sumarDias(fechaIso, 6)
+  if (frecuencia === 'MENSUAL') return sumarMes(fechaIso)
+  return fechaIso
+}
+
+export function rangoContrato(inicio, termino) {
+  if (!inicio) return 'Sin registro'
+  if (!termino || termino === inicio) return fechaCL(inicio)
+  return `Del ${fechaCL(inicio)} al ${fechaCL(termino)}`
+}

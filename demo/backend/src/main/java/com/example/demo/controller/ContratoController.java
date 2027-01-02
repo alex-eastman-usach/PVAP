@@ -85,6 +85,20 @@ public class ContratoController {
         return contratos.cerrar(principal.getName(), id, entrada);
     }
 
+
+    @PostMapping("/{id}/solicitar-cancelacion")
+    public Contrato solicitarCancelacion(Principal principal, @PathVariable Long id,
+                                         @Valid @RequestBody SolicitarCancelacion entrada) {
+        return contratos.solicitarCancelacion(principal.getName(), id, entrada);
+    }
+
+    @PostMapping("/{id}/resolver-cancelacion")
+    public Contrato resolverCancelacion(Principal principal, @PathVariable Long id,
+                                        @Valid @RequestBody ResolverCancelacion entrada) {
+        return contratos.resolverCancelacion(principal.getName(), id, entrada);
+    }
+    
+
     @GetMapping("/{id}/documento")
     public Documento documento(Principal principal, @PathVariable Long id) {
         return documentos.detalle(principal.getName(), id);

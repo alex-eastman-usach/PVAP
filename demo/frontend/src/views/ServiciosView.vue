@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { api } from '../services/api.js'
+import { session } from '../services/session.js'
 import { pesos, frecuencias, kg } from '../services/format.js'
 
 const lista = ref([])
@@ -14,10 +15,14 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="page-heading">
-    <p class="eyebrow">Contratación</p>
-    <h1>Servicios de reciclaje</h1>
-    <p>Selecciona el material que necesitas retirar. Revisa la tarifa y la cobertura antes de contratar.</p>
+  <section class="page-heading heading-row">
+    <div>
+      <p class="eyebrow">{{ session.user ? 'Contratación' : 'Catálogo público · Visitante' }}</p>
+      <h1>Servicios de reciclaje</h1>
+      <p v-if="session.user">Selecciona el material que necesitas retirar. Revisa la tarifa y la cobertura antes de contratar.</p>
+      <p v-else>Explora los contratos y planes de reciclaje disponibles, tarifas por material, cobertura y frecuencias. Inicia sesión como cliente para contratar.</p>
+    </div>
+    <RouterLink v-if="!session.user" class="primary action" to="/login">Iniciar sesión para contratar</RouterLink>
   </section>
   <p v-if="loading" role="status">Cargando servicios…</p>
   <p v-else-if="error" class="error" role="alert">{{ error }}</p>
@@ -33,7 +38,8 @@ onMounted(async () => {
         <dt>Cobertura</dt><dd>{{ servicio.comunas.join(', ') }}</dd>
         <dt>Frecuencia</dt><dd>{{ servicio.frecuencias.map(f => frecuencias[f]).join(', ') }}</dd>
       </dl>
-      <RouterLink class="primary action" :to="'/contratar/' + servicio.id">Contratar servicio</RouterLink>
+      <RouterLink v-if="session.user" class="primary action" :to="'/contratar/' + servicio.id">Contratar servicio</RouterLink>
+      <RouterLink v-else class="secondary action" :to="{ path: '/login', query: { next: '/contratar/' + servicio.id } }">Inicia sesión para contratar</RouterLink>
     </article>
   </div>
 </template>

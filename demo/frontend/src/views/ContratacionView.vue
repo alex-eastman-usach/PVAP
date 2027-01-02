@@ -2,7 +2,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../services/api.js'
-import { pesos, frecuencias, estimarMontos, kg, fechaCL } from '../services/format.js'
+import { pesos, frecuencias, estimarMontos, kg, fechaCL, calcularFechaTermino, rangoContrato } from '../services/format.js'
 
 import SelectorTurno from '../components/SelectorTurno.vue'
 
@@ -23,6 +23,7 @@ const form = reactive({
 })
 const exceso = computed(() => servicio.value && form.pesoEstimadoKg > servicio.value.maxKg)
 const montos = computed(() => servicio.value && !exceso.value ? estimarMontos(servicio.value.tarifa, servicio.value.unidad, form.pesoEstimadoKg) : null)
+const fechaTermino = computed(() => calcularFechaTermino(form.fechaPreferida, form.frecuencia))
 onMounted(async () => {
   try {
     servicio.value = await api('/servicios/' + route.params.id)
@@ -83,7 +84,11 @@ async function contratar() {
           <label class="wide">Dirección *<input v-model.trim="form.direccionRetiro" minlength="5" maxlength="200" placeholder="Calle y número o referencia" required /></label>
           <label>Comuna *<select v-model="form.comuna" required><option value="" disabled>Seleccionar</option><option v-for="c in servicio.comunas" :key="c">{{ c }}</option></select></label>
           <label>Frecuencia *<select v-model="form.frecuencia" required><option value="" disabled>Seleccionar</option><option v-for="f in servicio.frecuencias" :key="f" :value="f">{{ frecuencias[f] }}</option></select></label>
-          <p v-if="form.frecuencia && form.frecuencia !== 'UNICA'" class="note wide">El prototipo registra la frecuencia solicitada y programa un único retiro.</p>
+          <p v-if="form.fechaPreferida && form.frecuencia" class="note wide vigencia-nota">
+            <strong>Vigencia del contrato ({{ frecuencias[form.frecuencia] }}):</strong>
+            {{ rangoContrato(form.fechaPreferida, fechaTermino) }}
+          </p>
+          <p v-else-if="form.frecuencia && form.frecuencia !== 'UNICA'" class="note wide">Selecciona la fecha de inicio para calcular el rango de vigencia del contrato.</p>
           <SelectorTurno ref="selector" :peso="form.pesoEstimadoKg" :exceso="exceso"
                          v-model:fecha="form.fechaPreferida" v-model:franja="form.franjaHoraria" />
           <label class="wide">Observaciones<textarea v-model="form.observaciones" maxlength="400" rows="3"></textarea></label>
@@ -106,6 +111,7 @@ async function contratar() {
         <h2>Resumen de contratación</h2>
         <p class="tag">{{ servicio.material }}</p>
         <p v-if="form.fechaPreferida">{{ fechaCL(form.fechaPreferida) }} · {{ form.franjaHoraria || 'Elige una franja' }}</p>
+        <p v-if="form.fechaPreferida && form.frecuencia" class="note">Vigencia: {{ rangoContrato(form.fechaPreferida, fechaTermino) }}</p>
         <p v-if="form.comuna">{{ form.direccionRetiro }} · {{ form.comuna }}</p>
         <dl class="montos">
           <dt>Peso estimado</dt><dd>{{ form.pesoEstimadoKg > 0 ? kg(form.pesoEstimadoKg) : '—' }}</dd>
@@ -122,6 +128,7 @@ async function contratar() {
       <h2 id="titulo-revision">Confirma los datos del retiro</h2>
       <p>{{ servicio.nombre }} · {{ kg(form.pesoEstimadoKg) }}</p>
       <p>{{ form.direccionRetiro }}, {{ form.comuna }}<br>{{ fechaCL(form.fechaPreferida) }} · {{ form.franjaHoraria }}</p>
+      <p v-if="form.frecuencia"><strong>Vigencia ({{ frecuencias[form.frecuencia] }}):</strong> {{ rangoContrato(form.fechaPreferida, fechaTermino) }}</p>
       <p>{{ form.tipoDocumento === 'FACTURA_SIMULADA' ? 'Factura simulada · ' + form.razonSocialReceptor : 'Boleta simulada' }}</p>
       <p class="price">Total {{ pesos(montos?.total) }}</p>
       <p class="note">Al confirmar se reserva un cupo y se genera un documento simulado para este retiro.</p>

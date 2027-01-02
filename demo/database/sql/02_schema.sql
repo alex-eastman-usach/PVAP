@@ -58,7 +58,11 @@ CREATE TABLE IF NOT EXISTS contratos_servicio (
     nombre_servicio_contratado VARCHAR(120),
     material_contratado VARCHAR(80),
     tarifa_aplicada NUMERIC(12, 2),
-    unidad_aplicada VARCHAR(40)
+    unidad_aplicada VARCHAR(40),
+    fecha_termino DATE,
+    solicitud_cancelacion BOOLEAN NOT NULL DEFAULT FALSE,
+    motivo_solicitud_cancelacion VARCHAR(400),
+    respuesta_cancelacion VARCHAR(400)
 );
 
 CREATE TABLE IF NOT EXISTS documentos_tributarios_simulados (

@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { login, session } from '../services/session.js'
 
 const email = ref('')
@@ -8,6 +8,7 @@ const password = ref('')
 const error = ref('')
 const busy = ref(false)
 const mostrar = ref(false)
+const route = useRoute()
 const router = useRouter()
 
 async function entrar() {
@@ -15,7 +16,12 @@ async function entrar() {
   error.value = ''
   try {
     await login(email.value, password.value)
-    await router.push(session.user.rol === 'ADMINISTRADOR' ? '/retiros' : '/servicios')
+    const next = typeof route.query.next === 'string' && route.query.next.startsWith('/') ? route.query.next : null
+    if (session.user.rol === 'ADMINISTRADOR') {
+      await router.push('/retiros')
+    } else {
+      await router.push(next || '/servicios')
+    }
   } catch (e) { error.value = e.message }
   finally { busy.value = false }
 }
@@ -27,6 +33,7 @@ async function entrar() {
       <span class="eyebrow">Reciclaje responsable</span>
       <h1>Dale una nueva vida a tus materiales.</h1>
       <p>Contrata un retiro y consulta su avance desde tu cuenta de Vuelta y Letra.</p>
+      <RouterLink class="secondary action" to="/servicios">Ver planes y servicios sin iniciar sesión</RouterLink>
     </div>
     <form class="card login-card" @submit.prevent="entrar">
       <h2>Iniciar sesión</h2>

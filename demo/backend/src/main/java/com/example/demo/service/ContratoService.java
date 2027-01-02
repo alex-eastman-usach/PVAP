@@ -3,6 +3,7 @@ package com.example.demo.service;
 import com.example.demo.dto.ApiDtos.*;
 import com.example.demo.entity.*;
 import com.example.demo.repository.*;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.*;
@@ -60,9 +61,14 @@ public class ContratoService {
         if (factura && (vacio(entrada.rutReceptor()) || vacio(entrada.razonSocialReceptor()) || vacio(entrada.giro()))) {
             throw ApiException.invalido("La factura requiere RUT, razón social y giro");
         }
+
+        
+
         if (factura && !entrada.rutReceptor().trim().matches("[0-9.]{1,12}-[0-9Kk]")) {
             throw ApiException.invalido("Ingresa el RUT ficticio con dígito verificador separado por guion");
         }
+
+
         if (factura && !ValidadorRut.esValido(entrada.rutReceptor())) {
             throw ApiException.invalido("El RUT del receptor no es válido, revisa el dígito verificador");
         }
@@ -87,6 +93,7 @@ public class ContratoService {
         contrato.setMaterialContratado(reglas.material());
         contrato.setTarifaAplicada(servicio.getPrecioBase());
         contrato.setUnidadAplicada(servicio.getUnidadMedida());
+        contrato.setFechaTermino(calcularFechaTermino(entrada.fechaPreferida(), entrada.frecuencia()));
         contratos.saveAndFlush(contrato);
 
         DocumentoTributarioSimulado documento = new DocumentoTributarioSimulado();
@@ -102,6 +109,7 @@ public class ContratoService {
         documentos.save(documento);
         return dto(contrato);
     }
+
 
     @Transactional(readOnly = true)
     public Disponibilidad disponibilidad(String email, LocalDate desde) {
@@ -156,6 +164,7 @@ public class ContratoService {
         agenda.reservar(entrada.fechaProgramada(), formulario.getFranjaHoraria(), actual,
                 BigDecimal.valueOf(formulario.getPesoEstimadoKg()));
         contrato.setFechaProgramada(entrada.fechaProgramada());
+        contrato.setFechaTermino(calcularFechaTermino(entrada.fechaProgramada(), formulario.getFrecuencia()));
         contrato.setEncargado(entrada.encargado().trim());
         contrato.setRuta(entrada.ruta() == null ? null : entrada.ruta().trim());
         contrato.setEstado(EstadoContrato.PROGRAMADO);
@@ -176,6 +185,7 @@ public class ContratoService {
             if (vacio(entrada.motivo())) throw ApiException.invalido("Indica un motivo de cancelación");
             contrato.setMotivoCancelacion(entrada.motivo().trim());
             contrato.setEstado(EstadoContrato.CANCELADO);
+            contrato.setSolicitudCancelacion(false);
         } else {
             throw ApiException.conflicto("Transición de estado no permitida");
         }
@@ -195,6 +205,55 @@ public class ContratoService {
         contrato.setFechaEfectiva(LocalDateTime.now(reloj));
         contrato.setEstado(EstadoContrato.COMPLETADO);
         return dto(contrato);
+        
+    }
+
+
+    @Transactional
+    public Contrato solicitarCancelacion(String email, Long id, SolicitarCancelacion entrada) {
+        exigirRol(email, RolUsuario.CLIENTE);
+        ContratoServicio contrato = accesible(email, id, true);
+        if (!contrato.getEstado().puedeCancelar()) {
+            throw ApiException.conflicto("No se puede solicitar cancelación en el estado actual");
+        }
+        if (contrato.isSolicitudCancelacion()) {
+            throw ApiException.conflicto("Ya existe una solicitud de cancelación pendiente");
+        }
+        contrato.setSolicitudCancelacion(true);
+        contrato.setMotivoSolicitudCancelacion(entrada.motivo().trim());
+        contrato.setRespuestaCancelacion(null);
+        return dto(contrato);
+    }
+
+    @Transactional
+    public Contrato resolverCancelacion(String email, Long id, ResolverCancelacion entrada) {
+        ContratoServicio contrato = adminBloqueado(email, id);
+        if (!contrato.isSolicitudCancelacion()) {
+            throw ApiException.conflicto("Este contrato no tiene una solicitud de cancelación pendiente");
+        }
+        if (!contrato.getEstado().puedeCancelar()) {
+            throw ApiException.conflicto("El contrato ya no puede modificarse");
+        }
+        contrato.setSolicitudCancelacion(false);
+        if (entrada.aprobar()) {
+            contrato.setMotivoCancelacion(contrato.getMotivoSolicitudCancelacion());
+            contrato.setRespuestaCancelacion(vacio(entrada.respuesta()) ? "Cancelación aprobada" : entrada.respuesta().trim());
+            contrato.setEstado(EstadoContrato.CANCELADO);
+        } else {
+            if (vacio(entrada.respuesta())) {
+                throw ApiException.invalido("Indica el motivo por el cual rechazas la cancelación");
+            }
+            contrato.setRespuestaCancelacion(entrada.respuesta().trim());
+        }
+        return dto(contrato);
+    }
+
+    private LocalDate calcularFechaTermino(LocalDate inicio, Frecuencia frecuencia) {
+        return switch (frecuencia) {
+            case UNICA -> inicio;
+            case SEMANAL -> inicio.plusDays(6); // Ej: domingo 03 -> sábado 09 (cambia a plusWeeks(1) si prefieres 7 días)
+            case MENSUAL -> inicio.plusMonths(1);
+        };
     }
 
     public ContratoServicio accesible(String email, Long id, boolean bloquear) {
@@ -235,6 +294,7 @@ public class ContratoService {
                 c.getMontoTotal(), c.getEstado(), f.getDireccionRetiro(), f.getComuna(), f.getFechaPreferida(),
                 f.getFranjaHoraria(), f.getPesoEstimadoKg(), f.getFrecuencia(), f.getObservaciones(),
                 c.getFechaProgramada(), c.getEncargado(), c.getRuta(), c.getPesoRealKg(), c.getFechaEfectiva(),
-                c.getMotivoCancelacion(), agenda.puedeIniciar(c));
+                c.getMotivoCancelacion(), agenda.puedeIniciar(c), c.getFechaTermino(),
+                c.isSolicitudCancelacion(), c.getMotivoSolicitudCancelacion(), c.getRespuestaCancelacion());
     }
 }

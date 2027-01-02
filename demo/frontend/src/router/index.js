@@ -13,8 +13,8 @@ const router = createRouter({
   scrollBehavior: () => ({ top: 0 }),
   routes: [
     { path: '/', redirect: '/servicios' },
-    { path: '/login', name: 'login', component: LoginView },
-    { path: '/servicios', component: ServiciosView, meta: { role: 'CLIENTE' } },
+    { path: '/login', name: 'login', component: LoginView, meta: { public: true } },
+    { path: '/servicios', component: ServiciosView, meta: { public: true } },
     { path: '/contratar/:id', component: ContratacionView, meta: { role: 'CLIENTE' } },
     { path: '/mis-contratos', component: MisContratosView, meta: { role: 'CLIENTE' } },
     { path: '/facturacion', component: FacturacionView },
@@ -26,11 +26,15 @@ const router = createRouter({
 
 router.beforeEach(async to => {
   if (!session.checked) {
-    try { await loadSession() } catch { return to.name === 'login' || '/login' }
+    try { await loadSession() } catch { return to.meta.public ? true : '/login' }
   }
-  if (!session.user) return to.name === 'login' || '/login'
+  if (!session.user) {
+    if (to.meta.public) return true
+    return { path: '/login', query: to.fullPath !== '/' ? { next: to.fullPath } : undefined }
+  }
   const home = session.user.rol === 'ADMINISTRADOR' ? '/retiros' : '/servicios'
   if (to.name === 'login' || (to.meta.role && session.user.rol !== to.meta.role)) return home
+  if (session.user.rol === 'ADMINISTRADOR' && to.path === '/servicios') return home
   return true
 })
 

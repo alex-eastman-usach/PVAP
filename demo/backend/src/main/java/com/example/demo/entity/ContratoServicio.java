@@ -63,4 +63,15 @@ public class ContratoServicio {
     private BigDecimal tarifaAplicada;
     @Column(length = 40)
     private String unidadAplicada;
+
+    private LocalDate fechaTermino;
+
+    @Column(nullable = false)
+    private boolean solicitudCancelacion = false;
+
+    @Column(length = 400)
+    private String motivoSolicitudCancelacion;
+
+    @Column(length = 400)
+    private String respuestaCancelacion;
 }

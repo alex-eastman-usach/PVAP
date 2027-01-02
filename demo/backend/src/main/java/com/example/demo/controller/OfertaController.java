@@ -20,13 +20,17 @@ public class OfertaController {
 
     @GetMapping
     public List<Oferta> listar(Principal principal) {
-        cuentas.obtener(principal.getName());
+        if(principal != null) {
+            cuentas.obtener(principal.getName());
+        }
         return oferta.listar();
     }
 
     @GetMapping("/{id}")
     public Oferta detalle(@PathVariable Long id, Principal principal) {
-        cuentas.obtener(principal.getName());
+        if(principal != null) {
+            cuentas.obtener(principal.getName());
+        }
         return oferta.detalle(id);
     }
 }
